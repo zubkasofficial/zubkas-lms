@@ -9,6 +9,7 @@ import {
   type MyCourseDetail,
 } from '@/lib/studentPortal';
 import type { TopicProgress } from '@/lib/progress';
+import CompletionDonut from '@/components/charts/CompletionDonut';
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong.';
@@ -130,21 +131,33 @@ export default function StudentCourse() {
         </div>
       ) : (
         <>
-          <div className="mb-5 rounded-2xl bg-white px-5 py-4 shadow-sm ring-1 ring-gray-200">
-            <p className="text-sm font-semibold text-gray-800">
-              {completedCount} of {detail.topics.length} topics completed
-            </p>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100">
-              <div
-                className="h-full rounded-full bg-brand-600 transition-all"
-                style={{
-                  width: `${
-                    detail.topics.length > 0
-                      ? Math.round((completedCount / detail.topics.length) * 100)
-                      : 0
-                  }%`,
-                }}
-              />
+          <div className="mb-5 flex flex-col items-center gap-5 rounded-2xl bg-white px-5 py-5 shadow-sm ring-1 ring-gray-200 sm:flex-row">
+            <CompletionDonut completed={completedCount} total={detail.topics.length} />
+            <div className="flex-1 self-stretch">
+              <p className="text-sm font-semibold text-gray-800">
+                {completedCount} of {detail.topics.length} topics completed
+              </p>
+              <p className="mt-1 text-xs text-gray-400">
+                {detail.topics.length - completedCount > 0
+                  ? `${detail.topics.length - completedCount} topic${detail.topics.length - completedCount === 1 ? '' : 's'} left to finish the course.`
+                  : 'All topics completed. Great work!'}
+              </p>
+              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200/60">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    completedCount === detail.topics.length && detail.topics.length > 0
+                      ? 'bg-green-500'
+                      : 'bg-brand-600'
+                  }`}
+                  style={{
+                    width: `${
+                      detail.topics.length > 0
+                        ? Math.round((completedCount / detail.topics.length) * 100)
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
             </div>
           </div>
 
@@ -212,10 +225,16 @@ function TopicList({
   return (
     <ul className="divide-y divide-gray-100">
       {topics.map((t) => (
-        <li key={t.topic_id} className="px-5 py-3.5">
+        <li key={t.topic_id} className={`px-5 py-3.5 transition ${t.status === 'completed' ? 'bg-green-50/40' : 'hover:bg-gray-50/60'}`}>
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">
-              {t.day_number}
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                t.status === 'completed'
+                  ? 'bg-green-100 text-green-700'
+                  : 'bg-brand-50 text-brand-700'
+              }`}
+            >
+              {t.status === 'completed' ? '✓' : t.day_number}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-gray-800">{t.title}</p>
@@ -238,16 +257,16 @@ function TopicList({
             <button
               onClick={() => onToggle(t)}
               disabled={togglingTopic === t.topic_id}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
                 t.status === 'completed'
-                  ? 'border border-gray-200 text-gray-600 hover:bg-gray-50'
-                  : 'bg-green-600 text-white hover:bg-green-700'
+                  ? 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                  : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-md'
               }`}
             >
               {togglingTopic === t.topic_id
                 ? 'Saving…'
                 : t.status === 'completed'
-                  ? 'Mark Pending'
+                  ? '✓ Completed'
                   : 'Mark as Completed'}
             </button>
           </div>

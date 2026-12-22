@@ -9,6 +9,10 @@ import {
   type StudentProgressRow,
 } from '@/lib/progress';
 import { calcDelayInfo, toIso } from '@/lib/delay';
+import ProgressOverviewBar, {
+  type ProgressOverviewDatum,
+} from '@/components/charts/ProgressOverviewBar';
+import StatusDonut, { type StatusDonutDatum } from '@/components/charts/StatusDonut';
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong.';
@@ -58,8 +62,10 @@ export default function Dashboard({ onGoToProgressTracker }: DashboardProps) {
     void load();
   }, [load]);
 
-  const { stats, delayed } = useMemo(() => {
+  const { stats, delayed, completedCount } = useMemo(() => {
     let active = 0;
+    let completedCount = 0;
+    let delayedCount = 0;
     let pctSum = 0;
     const delayedRows: {
       row: StudentProgressRow;
@@ -79,7 +85,9 @@ export default function Dashboard({ onGoToProgressTracker }: DashboardProps) {
         holidayDates,
       );
       if (r.status === 'active') active += 1;
+      if (r.status === 'completed') completedCount += 1;
       if (info.delayDays > 0 && r.status === 'active') {
+        delayedCount += 1;
         delayedRows.push({
           row: r,
           delayDays: info.delayDays,
@@ -98,11 +106,37 @@ export default function Dashboard({ onGoToProgressTracker }: DashboardProps) {
         active,
         courses: new Set(rows.map((r) => r.course_id)).size,
         avgCompletion: rows.length > 0 ? Math.round(pctSum / rows.length) : 0,
-        delayed: delayedRows.length,
+        delayed: delayedCount,
       },
       delayed: delayedRows,
+      completedCount,
     };
   }, [rows, today, excludeSundays, holidayDates]);
+
+  const barData = useMemo<ProgressOverviewDatum[]>(() => {
+    return [...rows]
+      .sort((a, b) => {
+        const pctA = a.total_topics > 0 ? a.completed_topics / a.total_topics : 0;
+        const pctB = b.total_topics > 0 ? b.completed_topics / b.total_topics : 0;
+        return pctB - pctA;
+      })
+      .slice(0, 10)
+      .map((r) => ({
+        name:
+          r.student_name?.trim() || r.student_email || 'Student',
+        completed: r.completed_topics,
+        remaining: Math.max(r.total_topics - r.completed_topics, 0),
+      }));
+  }, [rows]);
+
+  const donutData = useMemo<StatusDonutDatum[]>(() => {
+    const onTrack = rows.filter((r) => r.status === 'active').length - stats.delayed;
+    return [
+      { name: 'On Track', value: Math.max(onTrack, 0), color: '#9f0f0f' },
+      { name: 'Delayed', value: stats.delayed, color: '#f59e0b' },
+      { name: 'Completed', value: completedCount, color: '#16a34a' },
+    ];
+  }, [rows, stats.delayed, completedCount]);
 
   const cards: CardSpec[] = [
     {
@@ -155,17 +189,41 @@ export default function Dashboard({ onGoToProgressTracker }: DashboardProps) {
             {cards.map((c) => (
               <div
                 key={c.label}
-                className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 transition hover:shadow-md"
+                className="group rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-gray-300"
               >
                 <div className="flex items-center justify-between">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${c.iconClasses}`}>
+                  <span
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl shadow-sm ring-1 ring-gray-100 transition group-hover:scale-105 ${c.iconClasses}`}
+                  >
                     <c.icon className="h-5 w-5" />
                   </span>
                 </div>
-                <p className="mt-4 text-3xl font-bold tracking-tight text-gray-900">{c.value}</p>
-                <p className="mt-0.5 text-sm font-medium text-gray-500">{c.label}</p>
+                <p className="mt-5 text-3xl font-bold tracking-tight text-gray-900">{c.value}</p>
+                <p className="mt-1 text-sm font-medium text-gray-500">{c.label}</p>
               </div>
             ))}
+          </div>
+
+          <div className="mt-6 grid gap-6 xl:grid-cols-5">
+            <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 xl:col-span-3">
+              <div className="mb-2 flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-brand-600" />
+                <h2 className="text-sm font-bold text-gray-900">Progress Overview</h2>
+              </div>
+              <p className="mb-2 text-xs text-gray-400">
+                Completed vs. remaining topics per student (up to 10 shown).
+              </p>
+              <ProgressOverviewBar data={barData} />
+            </section>
+
+            <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 xl:col-span-2">
+              <div className="mb-2 flex items-center gap-2">
+                <Users className="h-4 w-4 text-brand-600" />
+                <h2 className="text-sm font-bold text-gray-900">Student Status</h2>
+              </div>
+              <p className="mb-2 text-xs text-gray-400">Where everyone stands right now.</p>
+              <StatusDonut data={donutData} />
+            </section>
           </div>
 
           <div className="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-200">

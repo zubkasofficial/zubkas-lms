@@ -8,6 +8,7 @@ import {
   type MyEnrollment,
 } from '@/lib/studentPortal';
 import { calcDelayInfo, formatDate, toIso } from '@/lib/delay';
+import CompletionDonut from '@/components/charts/CompletionDonut';
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong.';
@@ -177,8 +178,31 @@ export default function StudentDashboard({
             </div>
           )}
 
-          <div className="mt-6 space-y-4">
-            {enrollments.map((r) => {
+          <div className="mt-6 grid gap-6 xl:grid-cols-5">
+            <section className="flex flex-col items-center justify-center rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 xl:col-span-2">
+              <h2 className="self-start text-sm font-bold text-gray-900">Overall Completion</h2>
+              <p className="self-start text-xs text-gray-400">Completed vs. remaining topics.</p>
+              <div className="mt-3 flex items-center justify-center gap-6 sm:gap-8">
+                <CompletionDonut completed={summary.completedTopics} total={summary.totalTopics} />
+                <ul className="space-y-2.5 text-sm">
+                  <li className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full bg-brand-600" />
+                    <span className="font-semibold text-gray-800">{summary.completedTopics}</span>
+                    <span className="text-gray-500">completed</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full bg-gray-200" />
+                    <span className="font-semibold text-gray-800">
+                      {Math.max(summary.totalTopics - summary.completedTopics, 0)}
+                    </span>
+                    <span className="text-gray-500">remaining</span>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            <div className="space-y-4 xl:col-span-3">
+              {enrollments.map((r) => {
               const pct =
                 r.total_topics > 0
                   ? Math.round((r.completed_topics / r.total_topics) * 100)
@@ -212,23 +236,24 @@ export default function StudentDashboard({
                     </span>
                   </div>
                   <div className="mt-3 flex items-center gap-3">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200/60">
                       <div
-                        className="h-full rounded-full bg-brand-600 transition-all"
+                        className={`h-full rounded-full transition-all duration-500 ${pct >= 100 ? 'bg-green-500' : 'bg-brand-600'}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className="text-xs font-semibold text-gray-600">{pct}%</span>
+                    <span className="text-xs font-bold tabular-nums text-gray-700">{pct}%</span>
                   </div>
                   <button
                     onClick={onGoToMyCourse}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
                   >
                     Open My Course
                   </button>
                 </div>
               );
             })}
+            </div>
           </div>
         </>
       )}

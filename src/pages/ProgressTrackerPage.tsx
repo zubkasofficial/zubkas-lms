@@ -16,6 +16,20 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong.';
 }
 
+const badgeRingClasses: Record<DelayStatus, string> = {
+  ahead: 'ring-blue-200',
+  'on-track': 'ring-green-200',
+  'slightly-delayed': 'ring-amber-200',
+  'critically-delayed': 'ring-brand-200',
+};
+
+const dotClasses: Record<DelayStatus, string> = {
+  ahead: 'bg-blue-500',
+  'on-track': 'bg-green-500',
+  'slightly-delayed': 'bg-amber-500',
+  'critically-delayed': 'bg-brand-600',
+};
+
 const delayFilterOptions: { value: 'all' | DelayStatus; label: string }[] = [
   { value: 'all', label: 'All statuses' },
   { value: 'on-track', label: 'On Track' },
@@ -225,15 +239,21 @@ export default function ProgressTrackerPage() {
                       <td className="px-5 py-4 text-sm text-gray-700">{row.completed_topics}</td>
                       <td className="px-5 py-4 text-sm text-gray-700">{Math.max(row.total_topics - row.completed_topics, 0)}</td>
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="h-2 w-20 overflow-hidden rounded-full bg-gray-100">
-                            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${pct}%` }} />
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-2.5 w-24 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200/60">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${pct >= 100 ? 'bg-green-500' : 'bg-brand-600'}`}
+                              style={{ width: `${pct}%` }}
+                            />
                           </div>
-                          <span className="text-xs font-semibold text-gray-600">{pct}%</span>
+                          <span className="text-xs font-bold tabular-nums text-gray-700">{pct}%</span>
                         </div>
                       </td>
                       <td className="px-5 py-4">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${info.badgeClasses}`}>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${info.badgeClasses} ${badgeRingClasses[info.delayStatus] ?? 'ring-transparent'}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${dotClasses[info.delayStatus] ?? 'bg-current'}`} />
                           {info.label}
                         </span>
                       </td>
