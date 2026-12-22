@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, LogOut, GraduationCap } from 'lucide-react';
+import { Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { linksForRole } from '@/lib/nav';
 import Footer from '@/components/Footer';
 import InstallAppButton from '@/components/InstallAppButton';
 import type { Role } from '@/lib/types';
+import logoNew from '@/assets/zubkas_icon_hd_new.png';
 
 interface AppShellProps {
   activePath: string;
@@ -54,8 +55,12 @@ export default function AppShell({ activePath, onNavigate, children }: AppShellP
 
   const brand = (
     <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-gray-200 px-5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white">
-        <GraduationCap className="h-5 w-5" />
+      <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-gray-200">
+        <img
+          src={logoNew}
+          alt="ZUBKAS logo"
+          className="h-7 w-7 object-contain"
+        />
       </span>
       <div className="leading-tight">
         <p className="text-sm font-bold tracking-tight text-gray-900">ZUBKAS LMS</p>
@@ -115,8 +120,8 @@ export default function AppShell({ activePath, onNavigate, children }: AppShellP
             <Menu className="h-6 w-6" />
           </button>
           <span className="flex items-center gap-2 text-sm font-bold text-gray-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <GraduationCap className="h-4 w-4" />
+            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-gray-200">
+              <img src={logoNew} alt="ZUBKAS logo" className="h-6 w-6 object-contain" />
             </span>
             ZUBKAS LMS
           </span>
