@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, X, LogOut, GraduationCap } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { linksForRole } from '@/lib/nav';
@@ -14,6 +14,13 @@ interface AppShellProps {
 export default function AppShell({ activePath, onNavigate, children }: AppShellProps) {
   const { role, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileOpen]);
   const links = linksForRole((role ?? 'student') as Role);
   const activeLabel = links.some((l) => l.label === activePath)
     ? activePath
@@ -37,7 +44,7 @@ export default function AppShell({ activePath, onNavigate, children }: AppShellP
             }`}
           >
             <Icon className="h-5 w-5 shrink-0" />
-            <span>{label}</span>
+            <span className="truncate">{label}</span>
           </button>
         );
       })}

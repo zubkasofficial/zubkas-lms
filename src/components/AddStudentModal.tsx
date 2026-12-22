@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import Modal from '@/components/Modal';
 
 export interface AddStudentFormValues {
@@ -33,6 +34,7 @@ export default function AddStudentModal({
   const [password, setPassword] = useState('');
   const [courseId, setCourseId] = useState('');
   const [joinDate, setJoinDate] = useState(() => todayIso());
+  const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -108,16 +110,26 @@ export default function AddStudentModal({
           <label htmlFor="student-password" className={labelClass}>
             Password
           </label>
-          <input
-            id="student-password"
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
-            className={inputClass}
-          />
+          <div className="relative">
+            <input
+              id="student-password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 6 characters"
+              className={`${inputClass} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-gray-400 transition hover:text-gray-600"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           <p className="mt-1.5 text-xs text-gray-400">
             Share this with the student — they use it to sign in.
           </p>
