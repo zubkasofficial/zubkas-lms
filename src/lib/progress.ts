@@ -157,6 +157,10 @@ export interface TopicProgress {
   topic_id: string;
   day_number: number;
   title: string;
+  module_id: string | null;
+  video_url: string | null;
+  resource_url: string | null;
+  notes: string | null;
   status: 'pending' | 'completed' | null;
 }
 
@@ -168,7 +172,7 @@ export async function fetchCourseTopicProgress(
 
   const { data: topicsData, error: topicsError } = await supabase
     .from('topics')
-    .select('id, day_number, title')
+    .select('id, day_number, title, module_id, video_url, resource_url, notes')
     .eq('course_id', courseId)
     .order('day_number', { ascending: true });
   throwIfError(topicsError);
@@ -193,10 +197,18 @@ export async function fetchCourseTopicProgress(
     id: string;
     day_number: number;
     title: string;
+    module_id: string | null;
+    video_url: string | null;
+    resource_url: string | null;
+    notes: string | null;
   }[]).map((t) => ({
     topic_id: t.id,
     day_number: t.day_number,
     title: t.title,
+    module_id: t.module_id,
+    video_url: t.video_url,
+    resource_url: t.resource_url,
+    notes: t.notes,
     status: statusByTopic.get(t.id) ?? null,
   }));
 }

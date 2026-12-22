@@ -10,6 +10,8 @@ import StudentsPage from '@/pages/StudentsPage';
 import HolidaysPage from '@/pages/HolidaysPage';
 import ProgressTrackerPage from '@/pages/ProgressTrackerPage';
 import SettingsPage from '@/pages/SettingsPage';
+import StudentDashboard from '@/pages/StudentDashboard';
+import StudentCourse from '@/pages/StudentCourse';
 import AppShell from '@/components/AppShell';
 
 function InnerApp() {
@@ -33,21 +35,31 @@ function InnerApp() {
   const fallback = role === 'admin' ? 'Dashboard' : 'My Dashboard';
   const section = activeSection ?? fallback;
 
+  const adminPage =
+    section === 'Courses' ? (
+      <CoursesPage />
+    ) : section === 'Students' ? (
+      <StudentsPage />
+    ) : section === 'Holidays' ? (
+      <HolidaysPage />
+    ) : section === 'Progress Tracker' ? (
+      <ProgressTrackerPage />
+    ) : section === 'Settings' ? (
+      <SettingsPage />
+    ) : (
+      <Dashboard onGoToProgressTracker={() => setActiveSection('Progress Tracker')} />
+    );
+
+  const studentPage =
+    section === 'My Course' ? (
+      <StudentCourse />
+    ) : (
+      <StudentDashboard onGoToMyCourse={() => setActiveSection('My Course')} />
+    );
+
   return (
     <AppShell activePath={section} onNavigate={setActiveSection}>
-      {role === 'admin' && section === 'Courses' ? (
-        <CoursesPage />
-      ) : role === 'admin' && section === 'Students' ? (
-        <StudentsPage />
-      ) : role === 'admin' && section === 'Holidays' ? (
-        <HolidaysPage />
-      ) : role === 'admin' && section === 'Progress Tracker' ? (
-        <ProgressTrackerPage />
-      ) : role === 'admin' && section === 'Settings' ? (
-        <SettingsPage />
-      ) : (
-        <Dashboard onGoToProgressTracker={() => setActiveSection('Progress Tracker')} />
-      )}
+      {role === 'admin' ? adminPage : studentPage}
     </AppShell>
   );
 }
