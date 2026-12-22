@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import Footer from '@/components/Footer';
+import InstallAppButton from '@/components/InstallAppButton';
 import logoColor from '@/assets/zubkas_icon_hd_new.png';
 import logoWhite from '@/assets/zubkas_icon_hd_white.png';
 
@@ -204,6 +205,7 @@ export default function Login() {
                   {submitting ? 'Signing in…' : 'Sign In'}
                   {!submitting && <ArrowRight className="h-4 w-4" />}
                 </button>
+                <InstallAppButton variant="login" />
               </form>
             </div>
           </div>

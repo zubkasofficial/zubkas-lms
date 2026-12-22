@@ -3,6 +3,7 @@ import { Menu, X, LogOut, GraduationCap } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { linksForRole } from '@/lib/nav';
 import Footer from '@/components/Footer';
+import InstallAppButton from '@/components/InstallAppButton';
 import type { Role } from '@/lib/types';
 
 interface AppShellProps {
@@ -93,6 +94,7 @@ export default function AppShell({ activePath, onNavigate, children }: AppShellP
         <div className="hidden lg:block">{brand}</div>
         {nav}
         <div className="border-t border-gray-200 p-3">
+          <InstallAppButton variant="sidebar" />
           <button
             onClick={signOut}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
