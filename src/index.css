@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Noto Serif Ethiopic', serif;
+    font-stretch: 87.5%;
+  }
+
+  body {
+    font-family: 'Noto Serif Ethiopic', serif;
+    font-stretch: 87.5%;
+  }
+}
