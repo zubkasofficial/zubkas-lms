@@ -1,7 +1,7 @@
 // Builds PWA icons by compositing the real brand logo (src/assets/zubkas_icon_hd_new.png)
 // centered onto a clean white background at each required size.
 // The decoded PNG is drawn with nearest-neighbor scaling (logo art is simple/flat).
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const LOGO = 'src/assets/zubkas_icon_hd_new.png';
@@ -72,7 +72,7 @@ function decodePng(buf) {
     throw new Error(`Unsupported PNG format (bit depth ${bitDepth}, color type ${colorType}).`);
   }
   const channels = colorType === 6 ? 4 : 3;
-  const inflated = require('node:zlib').inflateSync(Buffer.concat(idatChunks));
+  const inflated = inflateSync(Buffer.concat(idatChunks));
   const rgba = Buffer.alloc(width * height * 4);
   const stride = width * channels;
   for (let y = 0; y < height; y++) {

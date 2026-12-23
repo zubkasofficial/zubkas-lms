@@ -199,6 +199,7 @@ export default function Login() {
                   {!submitting && <ArrowRight className="h-4 w-4" />}
                 </button>
                 <InstallAppButton variant="login" />
+                <div className="pt-1" />
               </form>
             </div>
           </div>
