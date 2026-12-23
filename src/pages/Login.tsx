@@ -3,8 +3,8 @@ import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, Arr
 import { useAuth } from '@/context/AuthContext';
 import Footer from '@/components/Footer';
 import InstallAppButton from '@/components/InstallAppButton';
-import logoColor from '@/assets/zubkas_icon_hd_new.png';
-import logoWhite from '@/assets/zubkas_icon_hd_white.png';
+const logoColor = '/zubkas_icon_hd_new.png';
+const logoWhite = '/zubkas_icon_hd_white.png';
 
 const features = [
   {
@@ -65,7 +65,7 @@ export default function Login() {
     <div className="flex min-h-screen flex-col bg-gray-100">
       <div className="flex flex-1 flex-col lg:flex-row">
         {/* Left brand panel */}
-        <div className="relative hidden overflow-hidden bg-brand-800 px-8 py-10 lg:flex lg:w-[46%] lg:flex-col lg:justify-between xl:px-14">
+        <div className="relative overflow-hidden bg-brand-800 px-6 py-10 sm:px-8 lg:flex lg:w-[46%] lg:flex-col lg:justify-between xl:px-14">
           <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-brand-700/60 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-brand-600/50 blur-3xl" />
 
@@ -78,7 +78,7 @@ export default function Login() {
               </div>
             </div>
 
-            <h1 className="mt-10 max-w-md text-3xl font-bold leading-tight tracking-tight text-white xl:text-4xl">
+            <h1 className="mt-8 max-w-md text-2xl font-bold leading-tight tracking-tight text-white lg:mt-10 xl:text-4xl">
               Empowering Student Learning &amp; Course Tracking with Intelligent
               Precision
             </h1>
@@ -88,7 +88,7 @@ export default function Login() {
             </p>
           </div>
 
-          <div className="relative z-10 mt-10 grid gap-3 sm:grid-cols-2">
+          <div className="relative z-10 mt-8 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-2 lg:mt-10">
             {features.map(({ icon: Icon, title, text }) => (
               <div
                 key={title}
@@ -103,7 +103,7 @@ export default function Login() {
             ))}
           </div>
 
-          <div className="relative z-10 mt-10">
+          <div className="relative z-10 mt-8 lg:mt-10">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-medium text-brand-100 ring-1 ring-white/20">
               <GraduationCap className="h-3.5 w-3.5" />
               Built by Zubkas Technology Private Limited
@@ -114,13 +114,6 @@ export default function Login() {
         {/* Right form panel */}
         <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
           <div className="w-full max-w-md">
-            {/* Mobile brand header */}
-            <div className="mb-8 text-center lg:hidden">
-              <img src={logoColor} alt="ZUBKAS logo" className="mx-auto h-14 w-14 rounded-xl" />
-              <p className="mt-3 text-xl font-bold text-gray-900">ZUBKAS LMS</p>
-              <p className="text-xs text-gray-500">Learning Management System</p>
-            </div>
-
             <div className="rounded-2xl bg-white p-7 shadow-sm ring-1 ring-gray-200 sm:p-9">
               <div className="hidden items-center gap-3 lg:flex">
                 <img src={logoColor} alt="ZUBKAS logo" className="h-11 w-11 rounded-xl" />
