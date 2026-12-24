@@ -48,16 +48,21 @@ export async function setLoginPin(pin: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-async function requestPinSession(email: string, pin: string): Promise<Session> {
+async function requestPinSession(pin: string): Promise<Session> {
   if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured.');
-  const response = await fetch(`${supabaseUrl}/functions/v1/verify-pin`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${supabaseAnonKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ email, pin }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${supabaseUrl}/functions/v1/verify-pin`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ pin }),
+    });
+  } catch {
+    throw new Error('Could not reach the sign-in service. Check your internet connection and try again.');
+  }
   let body: unknown = null;
   try {
     body = await response.json();
@@ -71,13 +76,10 @@ async function requestPinSession(email: string, pin: string): Promise<Session> {
   return payload.session;
 }
 
-export async function signInWithPinSession(
-  email: string,
-  pin: string,
-): Promise<{ error: string | null }> {
+export async function signInWithPinSession(pin: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'Supabase is not configured.' };
   try {
-    const session = await requestPinSession(email.trim(), pin);
+    const session = await requestPinSession(pin);
     const { error } = await supabase.auth.setSession({
       access_token: session.access_token,
       refresh_token: session.refresh_token,

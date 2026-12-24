@@ -33,13 +33,7 @@ Deno.serve(async (req: Request) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-    const { email, pin } = body as Record<string, unknown>;
-    if (typeof email !== "string" || !/^\S+@\S+\.\S+$/.test(email)) {
-      return new Response(
-        JSON.stringify(clientError("Enter a valid email address.")),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
+    const { pin } = body as Record<string, unknown>;
     if (typeof pin !== "string" || !/^[0-9]{6}$/.test(pin)) {
       return new Response(
         JSON.stringify(clientError("PIN must be exactly 6 digits.")),
@@ -51,8 +45,8 @@ Deno.serve(async (req: Request) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
+    // Look the user up by their 6-digit PIN alone (no email required).
     const { data: userId, error: verifyError } = await adminClient.rpc("verify_login_pin", {
-      p_email: email.trim(),
       p_pin: pin,
     });
     if (verifyError) {
@@ -63,16 +57,23 @@ Deno.serve(async (req: Request) => {
     }
     if (!userId) {
       return new Response(
-        JSON.stringify(clientError("Incorrect email or PIN.")),
+        JSON.stringify(clientError("Incorrect PIN.")),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    // Issue a real password session for the matched user so every existing
-    // RLS policy, portal, and query keeps working unchanged.
+    // Fetch the matched user so we can issue a real password session.
+    const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(userId);
+    if (userError || !userData?.user?.email) {
+      return new Response(
+        JSON.stringify(clientError("PIN verified, but signing you in failed. Try again.")),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const { data: sessionData, error: sessionError } = await adminClient.auth.admin.generateLink({
       type: "admin",
-      email: email.trim(),
+      email: userData.user.email,
       options: { redirectTo: undefined },
     });
     if (sessionError || !sessionData?.properties) {

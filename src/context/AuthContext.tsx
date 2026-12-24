@@ -18,7 +18,7 @@ interface AuthState {
   role: Role | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signInWithPin: (email: string, pin: string) => Promise<{ error: string | null }>;
+  signInWithPin: (pin: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -92,8 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         return { error: signInError ? signInError.message : null };
       },
-      async signInWithPin(email, pin) {
-        return signInWithPinSession(email, pin);
+      async signInWithPin(pin) {
+        return signInWithPinSession(pin);
       },
       async signOut() {
         if (!supabase) return;

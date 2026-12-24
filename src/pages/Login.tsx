@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound, Hash, KeyRound } from 'lucide-react';
+import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound, Hash } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import Footer from '@/components/Footer';
 import InstallAppButton from '@/components/InstallAppButton';
@@ -46,7 +46,6 @@ export default function Login() {
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [pinEmail, setPinEmail] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
@@ -77,7 +76,7 @@ export default function Login() {
       return;
     }
     setPinSubmitting(true);
-    signInWithPin(pinEmail.trim(), pin).then(({ error: signInError }) => {
+    signInWithPin(pin).then(({ error: signInError }) => {
       if (signInError) setPinError(signInError);
       setPinSubmitting(false);
     });
@@ -261,30 +260,11 @@ export default function Login() {
               {tab === 'pin' && (
               <form onSubmit={handlePinSubmit} className="mt-7 space-y-5">
                 <div>
-                  <label htmlFor="pin-email" className="block text-sm font-medium text-gray-700">
-                    Email
-                  </label>
-                  <div className="relative mt-1.5">
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      id="pin-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={pinEmail}
-                      onChange={(e) => setPinEmail(e.target.value)}
-                      placeholder="Enter your email"
-                      className="block w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
-                    />
-                  </div>
-                </div>
-
-                <div>
                   <label htmlFor="login-pin" className="block text-sm font-medium text-gray-700">
                     6-Digit PIN
                   </label>
                   <div className="relative mt-1.5">
-                    <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <Hash className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     <input
                       id="login-pin"
                       type={showPin ? 'text' : 'password'}
@@ -307,7 +287,7 @@ export default function Login() {
                     </button>
                   </div>
                   <p className="mt-1.5 text-xs text-gray-400">
-                    Set your PIN from Settings → Account &amp; Security after signing in.
+                    Each account has its own unique PIN. Set or change yours from Settings → Account &amp; Security.
                   </p>
                 </div>
 
