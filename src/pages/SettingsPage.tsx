@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { supabase } from '@/lib/supabase';
 import Footer from '@/components/Footer';
+import AccountSecurity from '@/components/AccountSecurity';
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong.';
@@ -288,6 +289,9 @@ export default function SettingsPage() {
             </div>
           </form>
         </section>
+
+        {/* Account & Security (email, password, PIN) */}
+        <AccountSecurity />
 
         {/* LMS Info */}
         <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200 lg:col-span-2">

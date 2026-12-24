@@ -5,6 +5,9 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const isSupabaseConfigured = Boolean(url && anonKey);
 
+export const supabaseUrl = (url ?? '') as string;
+export const supabaseAnonKey = (anonKey ?? '') as string;
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(url as string, anonKey as string)
   : null;

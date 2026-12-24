@@ -3,3 +3,11 @@ create_client = true
 [functions.bootstrap-admin]
 verify_jwt = false
 entrypoint = "./functions/bootstrap-admin/index.ts"
+
+[functions.create-student]
+verify_jwt = false
+entrypoint = "./functions/create-student/index.ts"
+
+[functions.verify-pin]
+verify_jwt = false
+entrypoint = "./functions/verify-pin/index.ts"

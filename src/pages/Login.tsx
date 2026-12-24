@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound } from 'lucide-react';
+import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound, Hash, KeyRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import Footer from '@/components/Footer';
 import InstallAppButton from '@/components/InstallAppButton';
@@ -29,8 +29,11 @@ const features = [
   },
 ];
 
+type LoginTab = 'password' | 'pin';
+
 export default function Login() {
-  const { signIn } = useAuth();
+  const { signIn, signInWithPin } = useAuth();
+  const [tab, setTab] = useState<LoginTab>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -43,6 +46,11 @@ export default function Login() {
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pinEmail, setPinEmail] = useState('');
+  const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinSubmitting, setPinSubmitting] = useState(false);
 
   useEffect(() => {
     try {
@@ -60,6 +68,27 @@ export default function Login() {
     if (signInError) setError(signInError);
     setSubmitting(false);
   }
+
+  function handlePinSubmit(e: FormEvent) {
+    e.preventDefault();
+    setPinError(null);
+    if (!/^\d{6}$/.test(pin)) {
+      setPinError('Enter your 6-digit PIN.');
+      return;
+    }
+    setPinSubmitting(true);
+    signInWithPin(pinEmail.trim(), pin).then(({ error: signInError }) => {
+      if (signInError) setPinError(signInError);
+      setPinSubmitting(false);
+    });
+  }
+
+  const tabButtonClass = (active: boolean) =>
+    `inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+      active
+        ? 'bg-brand-600 text-white shadow-sm'
+        : 'text-gray-600 hover:bg-brand-50 hover:text-brand-700'
+    }`;
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-100">
@@ -126,6 +155,32 @@ export default function Login() {
               <h2 className="mt-6 text-xl font-bold text-gray-900 lg:mt-8">Welcome Back</h2>
               <p className="mt-1 text-sm text-gray-500">Sign in to access Zubkas LMS.</p>
 
+              <div className="mt-5 flex gap-1.5 rounded-xl bg-gray-100 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('password');
+                    setError(null);
+                  }}
+                  className={tabButtonClass(tab === 'password')}
+                >
+                  <Mail className="h-4 w-4" />
+                  Email &amp; Password
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('pin');
+                    setPinError(null);
+                  }}
+                  className={tabButtonClass(tab === 'pin')}
+                >
+                  <Hash className="h-4 w-4" />
+                  6-Digit PIN
+                </button>
+              </div>
+
+              {tab === 'password' && (
               <form onSubmit={handleSubmit} className="mt-7 space-y-5">
                 <div>
                   <label htmlFor="email" className="block text-sm font-medium text-gray-700">
@@ -201,6 +256,78 @@ export default function Login() {
                 <InstallAppButton variant="login" />
                 <div className="pt-1" />
               </form>
+              )}
+
+              {tab === 'pin' && (
+              <form onSubmit={handlePinSubmit} className="mt-7 space-y-5">
+                <div>
+                  <label htmlFor="pin-email" className="block text-sm font-medium text-gray-700">
+                    Email
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      id="pin-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={pinEmail}
+                      onChange={(e) => setPinEmail(e.target.value)}
+                      placeholder="Enter your email"
+                      className="block w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="login-pin" className="block text-sm font-medium text-gray-700">
+                    6-Digit PIN
+                  </label>
+                  <div className="relative mt-1.5">
+                    <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      id="login-pin"
+                      type={showPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={6}
+                      required
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="••••••"
+                      className="block w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-11 text-sm font-semibold tracking-[0.4em] text-gray-900 placeholder-gray-300 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPin((v) => !v)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-gray-400 transition hover:text-gray-600"
+                      aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                    >
+                      {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-xs text-gray-400">
+                    Set your PIN from Settings → Account &amp; Security after signing in.
+                  </p>
+                </div>
+
+                {pinError && (
+                  <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                    <span>{pinError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={pinSubmitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {pinSubmitting ? 'Signing in…' : 'Sign In'}
+                  {!pinSubmitting && <ArrowRight className="h-4 w-4" />}
+                </button>
+              </form>
+              )}
             </div>
           </div>
         </div>

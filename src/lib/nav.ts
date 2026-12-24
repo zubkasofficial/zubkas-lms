@@ -28,6 +28,7 @@ const adminLinks: SidebarLink[] = [
 const studentLinks: SidebarLink[] = [
   { label: 'My Dashboard', icon: LayoutDashboard },
   { label: 'My Course', icon: PlayCircle },
+  { label: 'Settings', icon: Settings },
 ];
 
 export function linksForRole(role: Role): SidebarLink[] {

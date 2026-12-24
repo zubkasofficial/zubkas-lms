@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { signInWithPinSession } from '@/lib/account';
 import type { Profile, Role } from '@/lib/types';
 
 interface AuthState {
@@ -17,6 +18,7 @@ interface AuthState {
   role: Role | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithPin: (email: string, pin: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -89,6 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           password,
         });
         return { error: signInError ? signInError.message : null };
+      },
+      async signInWithPin(email, pin) {
+        return signInWithPinSession(email, pin);
       },
       async signOut() {
         if (!supabase) return;

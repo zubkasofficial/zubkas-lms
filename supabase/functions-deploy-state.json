@@ -1,9 +1,17 @@
 {
-  "projectId": "73868760",
+  "projectId": "73873431",
   "functions": {
     "bootstrap-admin": {
       "hasChanged": false,
       "hash": "acefb93f01bc1cb4257ae1ebcfca2ddd157638a32f696927f30e499eab749cf1"
+    },
+    "create-student": {
+      "hasChanged": false,
+      "hash": "1fd9fc557401c309bcf1224df8451540449fe20a0f1738cecb466ed7e4792c41"
+    },
+    "verify-pin": {
+      "hasChanged": false,
+      "hash": "cb4e432a32fae4f99fa304cc9dbb0d9b70115c61766c49151a2e8079b0aa4001"
     }
   }
 }
