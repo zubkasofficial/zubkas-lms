@@ -14,7 +14,9 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 
 // A throwaway client that never stores or shares a session, so signing a new
 // user up through it cannot disturb the admin's login in the main client.
-export function createSecondaryClient(): SupabaseClient {
+export type SecondaryClient = SupabaseClient;
+
+export function createSecondaryClient(): SecondaryClient {
   if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
   return createClient(url as string, anonKey as string, {
     auth: { persistSession: false, autoRefreshToken: false },
