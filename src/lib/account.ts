@@ -1,4 +1,3 @@
-import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseUrl, supabaseAnonKey, createSecondaryClient } from '@/lib/supabase';
 
 export function errorMessage(err: unknown): string {
@@ -48,7 +47,7 @@ export async function setLoginPin(pin: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-async function requestPinSession(pin: string): Promise<Session> {
+async function requestPinTokenHash(pin: string): Promise<string> {
   if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured.');
   let response: Response;
   try {
@@ -69,20 +68,20 @@ async function requestPinSession(pin: string): Promise<Session> {
   } catch {
     body = null;
   }
-  const payload = (body ?? {}) as { session?: Session; error?: string };
-  if (!response.ok || !payload.session) {
+  const payload = (body ?? {}) as { token_hash?: string; error?: string };
+  if (!response.ok || !payload.token_hash) {
     throw new Error(payload.error || `Sign-in failed (${response.status}).`);
   }
-  return payload.session;
+  return payload.token_hash;
 }
 
 export async function signInWithPinSession(pin: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'Supabase is not configured.' };
   try {
-    const session = await requestPinSession(pin);
-    const { error } = await supabase.auth.setSession({
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
+    const tokenHash = await requestPinTokenHash(pin);
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: 'magiclink',
     });
     return { error: error ? error.message : null };
   } catch (err) {
