@@ -5,7 +5,6 @@ import { linksForRole } from '@/lib/nav';
 import Footer from '@/components/Footer';
 import InstallAppButton from '@/components/InstallAppButton';
 import type { Role } from '@/lib/types';
-import logoNew from '@/assets/zubkas_icon_hd_new.png';
 
 interface AppShellProps {
   activePath: string;
@@ -57,7 +56,7 @@ export default function AppShell({ activePath, onNavigate, children }: AppShellP
     <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-gray-200 px-5">
       <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-gray-200">
         <img
-          src={logoNew}
+          src="/zubkas_icon_hd_new.png"
           alt="ZUBKAS logo"
           className="h-7 w-7 object-contain"
         />
@@ -121,7 +120,7 @@ export default function AppShell({ activePath, onNavigate, children }: AppShellP
           </button>
           <span className="flex items-center gap-2 text-sm font-bold text-gray-900">
             <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-gray-200">
-              <img src={logoNew} alt="ZUBKAS logo" className="h-6 w-6 object-contain" />
+              <img src="/zubkas_icon_hd_new.png" alt="ZUBKAS logo" className="h-6 w-6 object-contain" />
             </span>
             ZUBKAS LMS
           </span>

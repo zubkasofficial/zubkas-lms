@@ -214,6 +214,20 @@ export async function fetchCourseTopicProgress(
   }));
 }
 
+/** Topic ids the student is allowed to open (is_enabled = true rows only). */
+export async function fetchEnabledTopicIds(studentId: string): Promise<Set<string>> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const { data, error } = await supabase
+    .from('student_topic_access')
+    .select('topic_id')
+    .eq('student_id', studentId)
+    .eq('is_enabled', true);
+  throwIfError(error);
+
+  return new Set(((data ?? []) as { topic_id: string }[]).map((r) => r.topic_id));
+}
+
 export async function setTopicProgress(
   enrollmentId: string,
   topicId: string,

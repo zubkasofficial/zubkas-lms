@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, ExternalLink, FileText, CirclePlay as PlayCircle, RefreshCw } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  FileText,
+  Lock,
+  PlayCircle,
+  RefreshCw,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import {
   fetchMyEnrollments,
   fetchMyCourseDetail,
+  fetchEnabledTopicIds,
   setTopicProgress,
   type MyCourseDetail,
 } from '@/lib/studentPortal';
@@ -19,8 +29,10 @@ export default function StudentCourse() {
   const { user } = useAuth();
   const toast = useToast();
   const [detail, setDetail] = useState<MyCourseDetail | null>(null);
+  const [enabledTopicIds, setEnabledTopicIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [togglingTopic, setTogglingTopic] = useState<string | null>(null);
+  const [expandedTopicId, setExpandedTopicId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -30,9 +42,15 @@ export default function StudentCourse() {
       const active = enrollments.find((e) => e.status === 'active') ?? enrollments[0];
       if (!active) {
         setDetail(null);
+        setEnabledTopicIds(new Set());
         return;
       }
-      setDetail(await fetchMyCourseDetail(active.course_id, active.enrollment_id));
+      const [courseDetail, enabled] = await Promise.all([
+        fetchMyCourseDetail(active.course_id, active.enrollment_id),
+        fetchEnabledTopicIds(user.id),
+      ]);
+      setDetail(courseDetail);
+      setEnabledTopicIds(enabled);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -71,6 +89,11 @@ export default function StudentCourse() {
       setTogglingTopic(null);
     }
   }
+
+  const isTopicEnabled = useCallback(
+    (topicId: string) => enabledTopicIds.has(topicId),
+    [enabledTopicIds],
+  );
 
   const completedCount = (detail?.topics ?? []).filter(
     (t) => t.status === 'completed',
@@ -184,6 +207,11 @@ export default function StudentCourse() {
                   <TopicList
                     topics={topics}
                     togglingTopic={togglingTopic}
+                    expandedTopicId={expandedTopicId}
+                    onExpand={(topicId) =>
+                      setExpandedTopicId((cur) => (cur === topicId ? null : topicId))
+                    }
+                    isTopicEnabled={isTopicEnabled}
                     onToggle={toggleTopic}
                   />
                 </section>
@@ -201,6 +229,11 @@ export default function StudentCourse() {
                   <TopicList
                     topics={grouped.unphased}
                     togglingTopic={togglingTopic}
+                    expandedTopicId={expandedTopicId}
+                    onExpand={(topicId) =>
+                      setExpandedTopicId((cur) => (cur === topicId ? null : topicId))
+                    }
+                    isTopicEnabled={isTopicEnabled}
                     onToggle={toggleTopic}
                   />
                 </section>
@@ -216,96 +249,172 @@ export default function StudentCourse() {
 function TopicList({
   topics,
   togglingTopic,
+  expandedTopicId,
+  onExpand,
+  isTopicEnabled,
   onToggle,
 }: {
   topics: TopicProgress[];
   togglingTopic: string | null;
+  expandedTopicId: string | null;
+  onExpand: (topicId: string) => void;
+  isTopicEnabled: (topicId: string) => boolean;
   onToggle: (t: TopicProgress) => void;
 }) {
   return (
     <ul className="divide-y divide-gray-100">
-      {topics.map((t) => (
-        <li key={t.topic_id} className={`px-5 py-3.5 transition ${t.status === 'completed' ? 'bg-green-50/40' : 'hover:bg-gray-50/60'}`}>
-          <div className="flex items-center gap-3">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                t.status === 'completed'
-                  ? 'bg-green-100 text-green-700'
-                  : 'bg-brand-50 text-brand-700'
-              }`}
-            >
-              {t.status === 'completed' ? '✓' : t.day_number}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-gray-800">{t.title}</p>
-              <p
-                className={`text-xs ${
-                  t.status === 'completed'
-                    ? 'text-green-600'
-                    : t.status === 'pending'
-                      ? 'text-amber-600'
-                      : 'text-gray-400'
+      {topics.map((t) => {
+        const enabled = isTopicEnabled(t.topic_id);
+        const expanded = expandedTopicId === t.topic_id && enabled;
+        const hasMaterials = Boolean(t.video_url || t.resource_url || t.notes);
+        return (
+          <li
+            key={t.topic_id}
+            className={`px-5 py-3.5 transition ${
+              !enabled
+                ? 'cursor-not-allowed bg-gray-100/70 opacity-60'
+                : t.status === 'completed'
+                  ? 'bg-green-50/40'
+                  : 'hover:bg-gray-50/60'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                  !enabled
+                    ? 'bg-gray-200 text-gray-400'
+                    : t.status === 'completed'
+                      ? 'bg-green-100 text-green-700'
+                      : 'bg-brand-50 text-brand-700'
                 }`}
               >
-                {t.status === 'completed'
-                  ? 'Completed'
-                  : t.status === 'pending'
-                    ? 'Pending'
-                    : 'Not started'}
-              </p>
-            </div>
-            <button
-              onClick={() => onToggle(t)}
-              disabled={togglingTopic === t.topic_id}
-              className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                t.status === 'completed'
-                  ? 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-                  : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-md'
-              }`}
-            >
-              {togglingTopic === t.topic_id
-                ? 'Saving…'
-                : t.status === 'completed'
-                  ? '✓ Completed'
-                  : 'Mark as Completed'}
-            </button>
-          </div>
-          {(t.video_url || t.resource_url || t.notes) && (
-            <div className="ml-12 mt-2 flex flex-wrap gap-3 text-xs">
-              {t.video_url && (
-                <a
-                  href={t.video_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline"
+                {!enabled ? <Lock className="h-4 w-4" /> : t.status === 'completed' ? '✓' : t.day_number}
+              </span>
+              {enabled ? (
+                <button
+                  type="button"
+                  onClick={() => onExpand(t.topic_id)}
+                  className="min-w-0 flex-1 text-left"
+                  aria-expanded={expanded}
                 >
-                  <PlayCircle className="h-3.5 w-3.5" />
-                  Watch video
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                  <p className="truncate text-sm font-semibold text-gray-800">{t.title}</p>
+                  <p
+                    className={`text-xs ${
+                      t.status === 'completed'
+                        ? 'text-green-600'
+                        : t.status === 'pending'
+                          ? 'text-amber-600'
+                          : 'text-gray-400'
+                    }`}
+                  >
+                    {t.status === 'completed'
+                      ? 'Completed'
+                      : t.status === 'pending'
+                        ? 'Pending'
+                        : 'Not started'}
+                  </p>
+                </button>
+              ) : (
+                <div className="min-w-0 flex-1" title="Locked by admin">
+                  <p className="truncate text-sm font-semibold text-gray-500">{t.title}</p>
+                  <p className="flex items-center gap-1 text-xs text-gray-400">
+                    <Lock className="h-3 w-3" />
+                    Locked by admin
+                  </p>
+                </div>
               )}
-              {t.resource_url && (
-                <a
-                  href={t.resource_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Open resource
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+              {enabled && hasMaterials && (
+                <span className="hidden shrink-0 items-center gap-2 text-gray-400 sm:flex">
+                  {t.video_url && (
+                    <PlayCircle className="h-4 w-4 text-brand-600" aria-label="Video available" />
+                  )}
+                  {t.resource_url && (
+                    <FileText className="h-4 w-4 text-brand-600" aria-label="Reference available" />
+                  )}
+                </span>
               )}
-              {t.notes && (
-                <span className="inline-flex items-center gap-1 text-gray-500">
-                  <FileText className="h-3.5 w-3.5" />
-                  Notes available
+              {enabled ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onExpand(t.topic_id)}
+                    className="shrink-0 rounded-lg border border-gray-200 bg-white p-2 text-gray-500 transition hover:bg-gray-50"
+                    aria-expanded={expanded}
+                    aria-label={expanded ? 'Hide lesson' : 'View lesson'}
+                  >
+                    {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  <button
+                    onClick={() => onToggle(t)}
+                    disabled={togglingTopic === t.topic_id}
+                    className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      t.status === 'completed'
+                        ? 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                        : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-md'
+                    }`}
+                  >
+                    {togglingTopic === t.topic_id
+                      ? 'Saving…'
+                      : t.status === 'completed'
+                        ? '✓ Completed'
+                        : 'Mark as Completed'}
+                  </button>
+                </>
+              ) : (
+                <span className="shrink-0 rounded-lg border border-gray-200 bg-gray-100 px-3.5 py-2 text-xs font-semibold text-gray-400">
+                  Locked
                 </span>
               )}
             </div>
-          )}
-        </li>
-      ))}
+
+            {enabled && expanded && (
+              <div className="ml-12 mt-3 space-y-3 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-200">
+                <div className="flex flex-wrap gap-2">
+                  {t.video_url ? (
+                    <a
+                      href={t.video_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
+                    >
+                      <PlayCircle className="h-3.5 w-3.5" />
+                      Video Link
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-medium text-gray-400 ring-1 ring-gray-200">
+                      <PlayCircle className="h-3.5 w-3.5" />
+                      No video yet
+                    </span>
+                  )}
+                  {t.resource_url ? (
+                    <a
+                      href={t.resource_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      Reference Link
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-medium text-gray-400 ring-1 ring-gray-200">
+                      <FileText className="h-3.5 w-3.5" />
+                      No reference yet
+                    </span>
+                  )}
+                </div>
+                {t.notes && (
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-gray-600">
+                    {t.notes}
+                  </p>
+                )}
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

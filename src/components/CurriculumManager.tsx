@@ -5,6 +5,7 @@ import {
   GripVertical,
   Layers,
   Loader2,
+  Lock,
   Pencil,
   Plus,
   Trash2,
@@ -12,6 +13,7 @@ import {
 import { useToast } from '@/context/ToastContext';
 import Modal from '@/components/Modal';
 import TopicFormModal, { type TopicFormValues } from '@/components/TopicFormModal';
+import TopicAccessModal from '@/components/TopicAccessModal';
 import {
   fetchModules,
   fetchTopics,
@@ -101,6 +103,8 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
 
   const dragModuleId = useRef<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const [accessTopic, setAccessTopic] = useState<Topic | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -429,6 +433,7 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
                   topics={modTopics}
                   onEdit={openTopicEdit}
                   onDelete={handleTopicDelete}
+                  onAccess={setAccessTopic}
                 />
               </section>
             );
@@ -448,6 +453,7 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
                 topics={standalone}
                 onEdit={openTopicEdit}
                 onDelete={handleTopicDelete}
+                onAccess={setAccessTopic}
               />
             </section>
           )}
@@ -510,6 +516,13 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
         </form>
       </Modal>
 
+      <TopicAccessModal
+        open={accessTopic !== null}
+        topic={accessTopic}
+        courseId={course.id}
+        onClose={() => setAccessTopic(null)}
+      />
+
       <TopicFormModal
         open={topicModalOpen}
         editing={editingTopic}
@@ -530,10 +543,12 @@ function TopicList({
   topics,
   onEdit,
   onDelete,
+  onAccess,
 }: {
   topics: Topic[];
   onEdit: (t: Topic) => void;
   onDelete: (t: Topic) => void;
+  onAccess: (t: Topic) => void;
 }) {
   if (topics.length === 0) {
     return (
@@ -592,6 +607,14 @@ function TopicList({
               aria-label={`Edit topic ${topic.title}`}
             >
               <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => onAccess(topic)}
+              className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-brand-700"
+              aria-label={`Student access for ${topic.title}`}
+              title="Student access"
+            >
+              <Lock className="h-4 w-4" />
             </button>
             <button
               onClick={() => onDelete(topic)}

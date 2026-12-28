@@ -88,6 +88,48 @@ export async function deleteEnrollment(id: string): Promise<void> {
   throwIfError(error);
 }
 
+export interface StudentTopicAccessRow {
+  student_id: string;
+  topic_id: string;
+  is_enabled: boolean;
+}
+
+/** Existing per-student access rows for one topic. */
+export async function fetchTopicAccess(
+  topicId: string,
+): Promise<StudentTopicAccessRow[]> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const { data, error } = await supabase
+    .from('student_topic_access')
+    .select('student_id, topic_id, is_enabled')
+    .eq('topic_id', topicId);
+
+  throwIfError(error);
+  return (data ?? []) as StudentTopicAccessRow[];
+}
+
+/** Save per-student access for one topic: upsert each (student, topic) row. */
+export async function saveTopicAccess(
+  topicId: string,
+  selections: { student_id: string; is_enabled: boolean }[],
+): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (selections.length === 0) return;
+
+  const { error } = await supabase
+    .from('student_topic_access')
+    .upsert(
+      selections.map((s) => ({
+        student_id: s.student_id,
+        topic_id: topicId,
+        is_enabled: s.is_enabled,
+      })),
+      { onConflict: 'student_id,topic_id' },
+    );
+  throwIfError(error);
+}
+
 export interface CreateStudentPayload {
   full_name: string;
   email: string;

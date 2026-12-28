@@ -1,5 +1,10 @@
 import { supabase } from '@/lib/supabase';
-import { fetchCourseTopicProgress, setTopicProgress, type TopicProgress } from '@/lib/progress';
+import {
+  fetchCourseTopicProgress,
+  setTopicProgress,
+  fetchEnabledTopicIds,
+  type TopicProgress,
+} from '@/lib/progress';
 import { fetchModules } from '@/lib/courses';
 import type { CourseModule } from '@/lib/types';
 
@@ -94,4 +99,4 @@ export async function fetchMyCourseDetail(
   return { enrollmentId, modules, topics };
 }
 
-export { setTopicProgress };
+export { setTopicProgress, fetchEnabledTopicIds };
