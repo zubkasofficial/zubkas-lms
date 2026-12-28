@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CalendarDays,
+  GripVertical,
   Layers,
+  Loader2,
   Pencil,
   Plus,
   Trash2,
@@ -19,6 +21,9 @@ import {
   createTopic,
   updateTopic,
   deleteTopic,
+  reorderModules,
+  updateTopicOrdering,
+  type TopicOrderEntry,
 } from '@/lib/courses';
 import type { Course, CourseModule, Topic } from '@/lib/types';
 
@@ -31,11 +36,59 @@ interface CurriculumManagerProps {
   onBack: () => void;
 }
 
+/**
+ * Sequentially renumber topics across the whole course, phase by phase.
+ * Topics sharing a day number stay grouped on that day (keeping their
+ * within-day order), and day numbers follow the new phase order with no gaps.
+ */
+function buildRenumberEntries(modules: CourseModule[], topics: Topic[]): TopicOrderEntry[] {
+  const entries: TopicOrderEntry[] = [];
+  let nextDay = 1;
+
+  const emit = (group: Topic[]) => {
+    if (group.length === 0) return;
+    const day = nextDay++;
+    group.forEach((t, i) => entries.push({ id: t.id, day_number: day, sort_order: i }));
+  };
+
+  for (const mod of modules) {
+    const modTopics = topics
+      .filter((t) => t.module_id === mod.id)
+      .sort((a, b) => a.day_number - b.day_number || a.sort_order - b.sort_order);
+    let group: Topic[] = [];
+    for (const t of modTopics) {
+      if (group.length > 0 && t.day_number !== group[0].day_number) {
+        emit(group);
+        group = [];
+      }
+      group.push(t);
+    }
+    emit(group);
+  }
+
+  // Standalone topics keep their relative position at the end.
+  const standalone = topics
+    .filter((t) => t.module_id === null)
+    .sort((a, b) => a.day_number - b.day_number || a.sort_order - b.sort_order);
+  let group: Topic[] = [];
+  for (const t of standalone) {
+    if (group.length > 0 && t.day_number !== group[0].day_number) {
+      emit(group);
+      group = [];
+    }
+    group.push(t);
+  }
+  emit(group);
+
+  return entries;
+}
+
 export default function CurriculumManager({ course, onBack }: CurriculumManagerProps) {
   const toast = useToast();
   const [modules, setModules] = useState<CourseModule[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reordering, setReordering] = useState(false);
 
   const [moduleModalOpen, setModuleModalOpen] = useState(false);
   const [editingModule, setEditingModule] = useState<CourseModule | null>(null);
@@ -45,6 +98,9 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
   const [topicModalOpen, setTopicModalOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
   const [savingTopic, setSavingTopic] = useState(false);
+
+  const dragModuleId = useRef<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -70,8 +126,6 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
     () => topics.filter((t) => t.module_id === null),
     [topics],
   );
-
-  const takenDays = useMemo(() => topics.map((t) => t.day_number), [topics]);
 
   function openModuleCreate() {
     setEditingModule(null);
@@ -142,7 +196,11 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
         await updateTopic(editingTopic.id, values);
         toast.success('Topic updated.');
       } else {
-        await createTopic(course.id, values);
+        // Place a new topic after the existing topics of the same day.
+        const sameDayCount = topics.filter(
+          (t) => t.module_id === values.module_id && t.day_number === values.day_number,
+        ).length;
+        await createTopic(course.id, values, sameDayCount);
         toast.success('Topic added.');
       }
       setTopicModalOpen(false);
@@ -166,6 +224,65 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
       toast.error(errorMessage(err));
     }
   }
+
+  async function handleDrop(targetId: string) {
+    const draggedId = dragModuleId.current;
+    dragModuleId.current = null;
+    setDragOverId(null);
+    if (!draggedId || draggedId === targetId) return;
+
+    const ordered = modules.map((m) => m.id);
+    const fromIndex = ordered.indexOf(draggedId);
+    const targetIndex = ordered.indexOf(targetId);
+    if (fromIndex === -1 || targetIndex === -1) return;
+
+    ordered.splice(fromIndex, 1);
+    ordered.splice(targetIndex, 0, draggedId);
+    if (ordered.join() === modules.map((m) => m.id).join()) return;
+
+    // Optimistically apply the new phase order.
+    const prevModules = modules;
+    const idToModule = new Map(modules.map((m) => [m.id, m]));
+    setModules(ordered.map((id, i) => ({ ...idToModule.get(id)!, order_index: i })));
+    setReordering(true);
+    try {
+      await reorderModules(course.id, ordered);
+
+      // Renumber topics so day numbers follow the new phase order without gaps.
+      const reorderedModules = ordered.map((id, i) => ({
+        ...idToModule.get(id)!,
+        order_index: i,
+      }));
+      const entries = buildRenumberEntries(reorderedModules, topics);
+      if (entries.length > 0) {
+        await updateTopicOrdering(course.id, entries);
+        setTopics(
+          topics.map((t) => {
+            const e = entries.find((x) => x.id === t.id);
+            return e ? { ...t, day_number: e.day_number, sort_order: e.sort_order } : t;
+          }),
+        );
+      }
+      toast.success('Phase order saved.');
+    } catch (err) {
+      setModules(prevModules);
+      toast.error(errorMessage(err));
+      await load();
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  const topicsByModule = useMemo(() => {
+    const map = new Map<string, Topic[]>();
+    for (const t of topics) {
+      if (t.module_id === null) continue;
+      const list = map.get(t.module_id) ?? [];
+      list.push(t);
+      map.set(t.module_id, list);
+    }
+    return map;
+  }, [topics]);
 
   return (
     <div>
@@ -214,6 +331,13 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
             </button>
           </div>
         </div>
+        {modules.length > 1 && (
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-gray-400">
+            <GripVertical className="h-3.5 w-3.5" />
+            Drag the handle on a phase header to reorder phases. Day numbers update
+            automatically.
+          </p>
+        )}
       </div>
 
       {loading ? (
@@ -233,16 +357,54 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
-          {modules.map((mod) => {
-            const modTopics = topics.filter((t) => t.module_id === mod.id);
+        <div className={`space-y-5 ${reordering ? 'opacity-70' : ''}`}>
+          {modules.map((mod, index) => {
+            const modTopics = topicsByModule.get(mod.id) ?? [];
+            const isDragOver = dragOverId === mod.id && dragModuleId.current !== mod.id;
             return (
               <section
                 key={mod.id}
-                className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-200"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverId(mod.id);
+                }}
+                onDragLeave={() => setDragOverId((cur) => (cur === mod.id ? null : cur))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void handleDrop(mod.id);
+                }}
+                className={`overflow-hidden rounded-2xl bg-white shadow-sm ring-1 transition ${
+                  isDragOver
+                    ? 'ring-2 ring-brand-600'
+                    : 'ring-gray-200'
+                }`}
               >
-                <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50/60 px-5 py-3.5">
-                  <h2 className="text-sm font-bold text-gray-800">{mod.title}</h2>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50/60 px-3 py-3.5 sm:px-5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        dragModuleId.current = mod.id;
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', mod.id);
+                      }}
+                      onDragEnd={() => {
+                        dragModuleId.current = null;
+                        setDragOverId(null);
+                      }}
+                      className="flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-200 hover:text-gray-600 active:cursor-grabbing"
+                      aria-label={`Reorder phase ${mod.title}`}
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="h-4 w-4" />
+                    </span>
+                    <span className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-50 text-xs font-bold text-brand-700 sm:flex">
+                      {index + 1}
+                    </span>
+                    <h2 className="truncate text-sm font-bold text-gray-800">
+                      {mod.title}
+                    </h2>
+                  </div>
                   <div className="flex items-center gap-1">
                     <span className="mr-2 text-xs font-medium text-gray-400">
                       {modTopics.length} topic{modTopics.length === 1 ? '' : 's'}
@@ -288,6 +450,13 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
                 onDelete={handleTopicDelete}
               />
             </section>
+          )}
+
+          {reordering && (
+            <div className="flex items-center justify-center gap-2 py-2 text-xs font-medium text-gray-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Saving new order…
+            </div>
           )}
         </div>
       )}
@@ -346,7 +515,6 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
         editing={editingTopic}
         modules={modules}
         totalDays={course.total_days}
-        takenDays={takenDays}
         saving={savingTopic}
         onClose={() => {
           setTopicModalOpen(false);
@@ -372,45 +540,69 @@ function TopicList({
       <p className="px-5 py-4 text-sm text-gray-400">No topics in this phase yet.</p>
     );
   }
+
+  // Group topics that share a day so same-day topics render under one badge.
+  const groups: { day: number; items: Topic[] }[] = [];
+  for (const t of topics) {
+    const last = groups[groups.length - 1];
+    if (last && last.day === t.day_number) {
+      last.items.push(t);
+    } else {
+      groups.push({ day: t.day_number, items: [t] });
+    }
+  }
+
   return (
     <ul className="divide-y divide-gray-100">
-      {topics.map((topic) => (
-        <li
-          key={topic.id}
-          className="flex items-center gap-4 px-5 py-3.5 transition hover:bg-gray-50/60"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">
-            {topic.day_number}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-gray-800">
-              {topic.title}
-            </p>
-            <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-400">
-              {topic.video_url && <span>Video attached</span>}
-              {topic.resource_url && <span>Resource attached</span>}
-              {topic.notes && <span>Notes</span>}
-              {!topic.video_url && !topic.resource_url && !topic.notes && (
-                <span>No materials yet</span>
-              )}
-            </p>
-          </div>
-          <button
-            onClick={() => onEdit(topic)}
-            className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-            aria-label={`Edit topic ${topic.title}`}
+      {groups.map((group) =>
+        group.items.map((topic, i) => (
+          <li
+            key={topic.id}
+            className={`flex items-center gap-4 px-5 py-3.5 transition hover:bg-gray-50/60 ${
+              i > 0 ? 'bg-gray-50/40' : ''
+            }`}
           >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => onDelete(topic)}
-            className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-brand-700"
-            aria-label={`Delete topic ${topic.title}`}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </li>
-      ))}
+            {i === 0 ? (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">
+                {group.day}
+              </span>
+            ) : (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-300">
+                  Day {group.day}
+                </span>
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-gray-800">
+                {topic.title}
+              </p>
+              <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-400">
+                {topic.video_url && <span>Video attached</span>}
+                {topic.resource_url && <span>Resource attached</span>}
+                {topic.notes && <span>Notes</span>}
+                {!topic.video_url && !topic.resource_url && !topic.notes && (
+                  <span>No materials yet</span>
+                )}
+              </p>
+            </div>
+            <button
+              onClick={() => onEdit(topic)}
+              className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
+              aria-label={`Edit topic ${topic.title}`}
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => onDelete(topic)}
+              className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-brand-700"
+              aria-label={`Delete topic ${topic.title}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </li>
+        )),
+      )}
     </ul>
   );
 }

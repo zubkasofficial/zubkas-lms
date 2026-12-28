@@ -174,7 +174,8 @@ export async function fetchCourseTopicProgress(
     .from('topics')
     .select('id, day_number, title, module_id, video_url, resource_url, notes')
     .eq('course_id', courseId)
-    .order('day_number', { ascending: true });
+    .order('day_number', { ascending: true })
+    .order('sort_order', { ascending: true });
   throwIfError(topicsError);
 
   const { data: progressData, error: progressError } = await supabase

@@ -1,6 +1,15 @@
 import { supabase } from '@/lib/supabase';
 import type { Course, CourseModule, CourseWithStats, Topic } from '@/lib/types';
 
+export interface TopicInput {
+  day_number: number;
+  module_id: string | null;
+  title: string;
+  video_url: string | null;
+  resource_url: string | null;
+  notes: string | null;
+}
+
 function throwIfError(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
@@ -71,6 +80,53 @@ export async function fetchModules(courseId: string): Promise<CourseModule[]> {
   return data ?? [];
 }
 
+export interface ModuleReorderEntry {
+  id: string;
+  order_index: number;
+}
+
+/** Persist new sequential phase positions (0, 1, 2, …) in one batched call. */
+export async function reorderModules(
+  courseId: string,
+  orderedIds: string[],
+): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const entries: ModuleReorderEntry[] = orderedIds.map((id, index) => ({
+    id,
+    order_index: index,
+  }));
+
+  const { error } = await supabase.from('course_modules').upsert(entries, {
+    onConflict: 'id',
+  });
+  throwIfError(error);
+}
+
+export interface TopicOrderEntry {
+  id: string;
+  day_number: number;
+  sort_order: number;
+}
+
+/**
+ * Persist day numbers and within-day ordering for topics, in one batched call.
+ * Pass every topic of the course so renumbering after a phase reorder sticks.
+ */
+export async function updateTopicOrdering(
+  courseId: string,
+  entries: TopicOrderEntry[],
+): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (entries.length === 0) return;
+
+  const { error } = await supabase.from('topics').upsert(
+    entries.map((e) => ({ ...e, course_id: courseId })),
+    { onConflict: 'id' },
+  );
+  throwIfError(error);
+}
+
 export async function createModule(
   courseId: string,
   title: string,
@@ -118,30 +174,23 @@ export async function fetchTopics(courseId: string): Promise<Topic[]> {
     .from('topics')
     .select('*')
     .eq('course_id', courseId)
-    .order('day_number', { ascending: true });
+    .order('day_number', { ascending: true })
+    .order('sort_order', { ascending: true });
 
   throwIfError(error);
   return data ?? [];
 }
 
-export interface TopicInput {
-  day_number: number;
-  module_id: string | null;
-  title: string;
-  video_url: string | null;
-  resource_url: string | null;
-  notes: string | null;
-}
-
 export async function createTopic(
   courseId: string,
   input: TopicInput,
+  sortOrder = 0,
 ): Promise<Topic> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
   const { data, error } = await supabase
     .from('topics')
-    .insert({ course_id: courseId, ...input })
+    .insert({ course_id: courseId, ...input, sort_order: sortOrder })
     .select()
     .single();
 

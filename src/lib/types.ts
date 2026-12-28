@@ -29,6 +29,7 @@ export interface Topic {
   course_id: string;
   module_id: string | null;
   day_number: number;
+  sort_order: number;
   title: string;
   video_url: string | null;
   resource_url: string | null;

@@ -16,7 +16,6 @@ interface TopicFormModalProps {
   editing: Topic | null;
   modules: CourseModule[];
   totalDays: number;
-  takenDays: number[];
   saving: boolean;
   onClose: () => void;
   onSubmit: (values: TopicFormValues) => void;
@@ -31,7 +30,6 @@ export default function TopicFormModal({
   editing,
   modules,
   totalDays,
-  takenDays,
   saving,
   onClose,
   onSubmit,
@@ -42,50 +40,20 @@ export default function TopicFormModal({
   const [videoUrl, setVideoUrl] = useState('');
   const [resourceUrl, setResourceUrl] = useState('');
   const [notes, setNotes] = useState('');
-  const [dayError, setDayError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setDayNumber(editing?.day_number ?? nextFreeDay(takenDays));
+    setDayNumber(editing?.day_number ?? 1);
     setModuleId(editing?.module_id ?? '');
     setTitle(editing?.title ?? '');
     setVideoUrl(editing?.video_url ?? '');
     setResourceUrl(editing?.resource_url ?? '');
     setNotes(editing?.notes ?? '');
-    setDayError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing]);
 
-  function nextFreeDay(taken: number[]): number {
-    const used = new Set(taken);
-    for (let d = 1; d <= totalDays; d++) {
-      if (!used.has(d)) return d;
-    }
-    return 1;
-  }
-
-  function validateDay(value: number): string | null {
-    if (!Number.isInteger(value) || value < 1 || value > totalDays) {
-      return `Day number must be between 1 and ${totalDays}.`;
-    }
-    if (takenDays.includes(value) && value !== editing?.day_number) {
-      return `Day ${value} already has a topic in this course.`;
-    }
-    return null;
-  }
-
-  function handleDayChange(value: number) {
-    setDayNumber(value);
-    setDayError(validateDay(value));
-  }
-
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const error = validateDay(dayNumber);
-    if (error) {
-      setDayError(error);
-      return;
-    }
     onSubmit({
       day_number: dayNumber,
       module_id: moduleId || null,
@@ -115,12 +83,12 @@ export default function TopicFormModal({
               max={totalDays}
               required
               value={dayNumber}
-              onChange={(e) => handleDayChange(Number(e.target.value))}
-              className={`${inputClass} ${dayError ? 'border-brand-500' : ''}`}
+              onChange={(e) => setDayNumber(Number(e.target.value))}
+              className={inputClass}
             />
-            {dayError && (
-              <p className="mt-1.5 text-xs font-medium text-brand-700">{dayError}</p>
-            )}
+            <p className="mt-1.5 text-xs text-gray-400">
+              Multiple topics can share the same day.
+            </p>
           </div>
           <div>
             <label htmlFor="topic-module" className={labelClass}>
