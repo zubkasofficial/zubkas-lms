@@ -11,6 +11,7 @@ import HolidaysPage from '@/pages/HolidaysPage';
 import ProgressTrackerPage from '@/pages/ProgressTrackerPage';
 import SettingsPage from '@/pages/SettingsPage';
 import StudentDashboard from '@/pages/StudentDashboard';
+import StudentHolidaysPage from '@/pages/StudentHolidaysPage';
 import StudentSettingsPage from '@/pages/StudentSettingsPage';
 import StudentCourse from '@/pages/StudentCourse';
 import AppShell from '@/components/AppShell';
@@ -54,6 +55,8 @@ function InnerApp() {
   const studentPage =
     section === 'My Course' ? (
       <StudentCourse />
+    ) : section === 'Holidays' ? (
+      <StudentHolidaysPage />
     ) : section === 'Settings' ? (
       <StudentSettingsPage />
     ) : (

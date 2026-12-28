@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  FileText,
-  Lock,
-  PlayCircle,
-  RefreshCw,
-} from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronDown, ChevronUp, ExternalLink, FileText, Lock, CirclePlay as PlayCircle, RefreshCw, Sun } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import {
@@ -18,7 +9,13 @@ import {
   setTopicProgress,
   type MyCourseDetail,
 } from '@/lib/studentPortal';
-import type { TopicProgress } from '@/lib/progress';
+import {
+  fetchHolidays,
+  fetchExcludeSundays,
+  type TopicProgress,
+} from '@/lib/progress';
+import { buildSchedule, type ScheduleSlot } from '@/lib/schedule';
+import { formatDate } from '@/lib/delay';
 import CompletionDonut from '@/components/charts/CompletionDonut';
 
 function errorMessage(err: unknown): string {
@@ -29,6 +26,9 @@ export default function StudentCourse() {
   const { user } = useAuth();
   const toast = useToast();
   const [detail, setDetail] = useState<MyCourseDetail | null>(null);
+  const [joinDate, setJoinDate] = useState('');
+  const [excludeSundays, setExcludeSundays] = useState(true);
+  const [holidayDates, setHolidayDates] = useState<Map<string, string>>(new Map());
   const [enabledTopicIds, setEnabledTopicIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [togglingTopic, setTogglingTopic] = useState<string | null>(null);
@@ -45,12 +45,17 @@ export default function StudentCourse() {
         setEnabledTopicIds(new Set());
         return;
       }
-      const [courseDetail, enabled] = await Promise.all([
+      const [courseDetail, enabled, holidays, sundays] = await Promise.all([
         fetchMyCourseDetail(active.course_id, active.enrollment_id),
         fetchEnabledTopicIds(user.id),
+        fetchHolidays(),
+        fetchExcludeSundays(),
       ]);
       setDetail(courseDetail);
       setEnabledTopicIds(enabled);
+      setJoinDate(active.join_date);
+      setExcludeSundays(sundays);
+      setHolidayDates(new Map(holidays.map((h) => [h.holiday_date, h.reason])));
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -94,6 +99,11 @@ export default function StudentCourse() {
     (topicId: string) => enabledTopicIds.has(topicId),
     [enabledTopicIds],
   );
+
+  const schedule = useMemo(() => {
+    const maxDay = Math.max(0, ...(detail?.topics ?? []).map((t) => t.day_number));
+    return buildSchedule(joinDate, maxDay, excludeSundays, holidayDates);
+  }, [detail, joinDate, excludeSundays, holidayDates]);
 
   const completedCount = (detail?.topics ?? []).filter(
     (t) => t.status === 'completed',
@@ -206,6 +216,7 @@ export default function StudentCourse() {
                   </div>
                   <TopicList
                     topics={topics}
+                    schedule={schedule}
                     togglingTopic={togglingTopic}
                     expandedTopicId={expandedTopicId}
                     onExpand={(topicId) =>
@@ -228,6 +239,7 @@ export default function StudentCourse() {
                   </div>
                   <TopicList
                     topics={grouped.unphased}
+                    schedule={schedule}
                     togglingTopic={togglingTopic}
                     expandedTopicId={expandedTopicId}
                     onExpand={(topicId) =>
@@ -246,8 +258,32 @@ export default function StudentCourse() {
   );
 }
 
+function SkipRow({ skip }: { skip: { kind: 'holiday' | 'sunday'; iso: string; reason?: string } }) {
+  return (
+    <li className="flex items-center gap-3 bg-amber-50/70 px-5 py-2.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+        {skip.kind === 'holiday' ? (
+          <CalendarDays className="h-4 w-4" />
+        ) : (
+          <Sun className="h-4 w-4" />
+        )}
+      </span>
+      <p className="min-w-0 flex-1 truncate text-xs font-semibold text-amber-800">
+        {formatDate(skip.iso)}
+        {skip.kind === 'holiday'
+          ? ` — Holiday: ${skip.reason}`
+          : ' — Sunday Off'}
+      </p>
+      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+        {skip.kind === 'holiday' ? 'Holiday' : 'Sunday Off'}
+      </span>
+    </li>
+  );
+}
+
 function TopicList({
   topics,
+  schedule,
   togglingTopic,
   expandedTopicId,
   onExpand,
@@ -255,6 +291,53 @@ function TopicList({
   onToggle,
 }: {
   topics: TopicProgress[];
+  schedule: Map<number, ScheduleSlot>;
+  togglingTopic: string | null;
+  expandedTopicId: string | null;
+  onExpand: (topicId: string) => void;
+  isTopicEnabled: (topicId: string) => boolean;
+  onToggle: (t: TopicProgress) => void;
+}) {
+  const renderedSkips = new Set<string>();
+  return (
+    <ul className="divide-y divide-gray-100">
+      {topics.map((t) => {
+        const slot = schedule.get(t.day_number);
+        const pendingSkips = (slot?.preSkips ?? []).filter(
+          (s) => !renderedSkips.has(s.iso),
+        );
+        for (const s of pendingSkips) renderedSkips.add(s.iso);
+        return (
+          <SkipBlock
+            key={t.topic_id}
+            skips={pendingSkips}
+            t={t}
+            slot={slot}
+            togglingTopic={togglingTopic}
+            expandedTopicId={expandedTopicId}
+            onExpand={onExpand}
+            isTopicEnabled={isTopicEnabled}
+            onToggle={onToggle}
+          />
+        );
+      })}
+    </ul>
+  );
+}
+
+function SkipBlock({
+  skips,
+  t,
+  slot,
+  togglingTopic,
+  expandedTopicId,
+  onExpand,
+  isTopicEnabled,
+  onToggle,
+}: {
+  skips: { kind: 'holiday' | 'sunday'; iso: string; reason?: string }[];
+  t: TopicProgress;
+  slot: ScheduleSlot | undefined;
   togglingTopic: string | null;
   expandedTopicId: string | null;
   onExpand: (topicId: string) => void;
@@ -262,8 +345,40 @@ function TopicList({
   onToggle: (t: TopicProgress) => void;
 }) {
   return (
-    <ul className="divide-y divide-gray-100">
-      {topics.map((t) => {
+    <>
+      {skips.map((s) => (
+        <SkipRow key={s.iso} skip={s} />
+      ))}
+      <TopicRow
+        t={t}
+        slot={slot}
+        togglingTopic={togglingTopic}
+        expandedTopicId={expandedTopicId}
+        onExpand={onExpand}
+        isTopicEnabled={isTopicEnabled}
+        onToggle={onToggle}
+      />
+    </>
+  );
+}
+
+function TopicRow({
+  t,
+  slot,
+  togglingTopic,
+  expandedTopicId,
+  onExpand,
+  isTopicEnabled,
+  onToggle,
+}: {
+  t: TopicProgress;
+  slot: ScheduleSlot | undefined;
+  togglingTopic: string | null;
+  expandedTopicId: string | null;
+  onExpand: (topicId: string) => void;
+  isTopicEnabled: (topicId: string) => boolean;
+  onToggle: (t: TopicProgress) => void;
+}) {
         const enabled = isTopicEnabled(t.topic_id);
         const expanded = expandedTopicId === t.topic_id && enabled;
         const hasMaterials = Boolean(t.video_url || t.resource_url || t.notes);
@@ -298,20 +413,28 @@ function TopicList({
                   aria-expanded={expanded}
                 >
                   <p className="truncate text-sm font-semibold text-gray-800">{t.title}</p>
-                  <p
-                    className={`text-xs ${
-                      t.status === 'completed'
-                        ? 'text-green-600'
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                    {slot?.iso && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 ring-1 ring-blue-100">
+                        <CalendarDays className="h-3 w-3" />
+                        {formatDate(slot.iso)}
+                      </span>
+                    )}
+                    <span
+                      className={
+                        t.status === 'completed'
+                          ? 'text-green-600'
+                          : t.status === 'pending'
+                            ? 'text-amber-600'
+                            : 'text-gray-400'
+                      }
+                    >
+                      {t.status === 'completed'
+                        ? 'Completed'
                         : t.status === 'pending'
-                          ? 'text-amber-600'
-                          : 'text-gray-400'
-                    }`}
-                  >
-                    {t.status === 'completed'
-                      ? 'Completed'
-                      : t.status === 'pending'
-                        ? 'Pending'
-                        : 'Not started'}
+                          ? 'Pending'
+                          : 'Not started'}
+                    </span>
                   </p>
                 </button>
               ) : (
@@ -414,7 +537,4 @@ function TopicList({
             )}
           </li>
         );
-      })}
-    </ul>
-  );
 }

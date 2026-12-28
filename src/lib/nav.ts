@@ -1,14 +1,5 @@
 import type { Role } from '@/lib/types';
-import {
-  LayoutDashboard,
-  BookOpen,
-  Users,
-  TrendingUp,
-  CalendarDays,
-  Settings,
-  GraduationCap,
-  PlayCircle,
-} from 'lucide-react';
+import { LayoutDashboard, BookOpen, Users, TrendingUp, CalendarDays, Settings, GraduationCap, CirclePlay as PlayCircle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface SidebarLink {
@@ -28,6 +19,7 @@ const adminLinks: SidebarLink[] = [
 const studentLinks: SidebarLink[] = [
   { label: 'My Dashboard', icon: LayoutDashboard },
   { label: 'My Course', icon: PlayCircle },
+  { label: 'Holidays', icon: CalendarDays },
   { label: 'Settings', icon: Settings },
 ];
 
