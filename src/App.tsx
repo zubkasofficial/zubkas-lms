@@ -14,15 +14,39 @@ import StudentDashboard from '@/pages/StudentDashboard';
 import StudentHolidaysPage from '@/pages/StudentHolidaysPage';
 import StudentSettingsPage from '@/pages/StudentSettingsPage';
 import StudentCourse from '@/pages/StudentCourse';
+import HomePage from '@/pages/HomePage';
 import AppShell from '@/components/AppShell';
+
+function currentPath(): '/' | '/login' {
+  return window.location.pathname === '/login' ? '/login' : '/';
+}
 
 function InnerApp() {
   const { session, loading, role } = useAuth();
   const [activeSection, setActiveSection] = useState<string | null>(null);
+  const [path, setPath] = useState<'/' | '/login'>(currentPath);
 
   useEffect(() => {
     if (!session) setActiveSection(null);
   }, [session]);
+
+  function goHome() {
+    window.history.pushState({}, '', '/');
+    setPath('/');
+    window.scrollTo(0, 0);
+  }
+
+  function goLogin() {
+    window.history.pushState({}, '', '/login');
+    setPath('/login');
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    const onPop = () => setPath(currentPath());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   if (loading) {
     return (
@@ -32,7 +56,13 @@ function InnerApp() {
     );
   }
 
-  if (!session) return <Login />;
+  if (!session) {
+    return path === '/login' ? (
+      <Login onBackToHome={goHome} />
+    ) : (
+      <HomePage onSignIn={goLogin} />
+    );
+  }
 
   const fallback = role === 'admin' ? 'Dashboard' : 'My Dashboard';
   const section = activeSection ?? fallback;

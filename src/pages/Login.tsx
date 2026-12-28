@@ -36,7 +36,7 @@ type ForgotStep = 'email' | 'otp' | 'reset';
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
-export default function Login() {
+export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   const { signIn, signInWithPin } = useAuth();
   const [tab, setTab] = useState<LoginTab>('password');
   const [email, setEmail] = useState('');
@@ -516,6 +516,16 @@ export default function Login() {
 
                   <h2 className="mt-6 text-xl font-bold text-gray-900 lg:mt-8">Welcome Back</h2>
                   <p className="mt-1 text-sm text-gray-500">Sign in to access Zubkas LMS.</p>
+                  {onBackToHome && (
+                    <button
+                      type="button"
+                      onClick={onBackToHome}
+                      className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:text-brand-800 hover:underline"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      Back to Home
+                    </button>
+                  )}
 
                   <div className="mt-5 flex gap-1.5 rounded-xl bg-gray-100 p-1.5">
                     <button
