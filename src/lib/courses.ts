@@ -80,27 +80,20 @@ export async function fetchModules(courseId: string): Promise<CourseModule[]> {
   return data ?? [];
 }
 
-export interface ModuleReorderEntry {
-  id: string;
-  order_index: number;
-}
-
-/** Persist new sequential phase positions (0, 1, 2, …) in one batched call. */
+/** Persist new sequential phase positions (0, 1, 2, …) row by row. */
 export async function reorderModules(
-  courseId: string,
+  _courseId: string,
   orderedIds: string[],
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
-  const entries: ModuleReorderEntry[] = orderedIds.map((id, index) => ({
-    id,
-    order_index: index,
-  }));
-
-  const { error } = await supabase.from('course_modules').upsert(entries, {
-    onConflict: 'id',
+  await Promise.all(
+    orderedIds.map((id, index) =>
+      supabase!.from('course_modules').update({ order_index: index }).eq('id', id),
+    ),
+  ).then((results) => {
+    for (const { error } of results) throwIfError(error);
   });
-  throwIfError(error);
 }
 
 export interface TopicOrderEntry {
@@ -110,21 +103,26 @@ export interface TopicOrderEntry {
 }
 
 /**
- * Persist day numbers and within-day ordering for topics, in one batched call.
+ * Persist day numbers and within-day ordering for topics, row by row.
  * Pass every topic of the course so renumbering after a phase reorder sticks.
  */
 export async function updateTopicOrdering(
-  courseId: string,
+  _courseId: string,
   entries: TopicOrderEntry[],
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured.');
   if (entries.length === 0) return;
 
-  const { error } = await supabase.from('topics').upsert(
-    entries.map((e) => ({ ...e, course_id: courseId })),
-    { onConflict: 'id' },
-  );
-  throwIfError(error);
+  await Promise.all(
+    entries.map((e) =>
+      supabase!
+        .from('topics')
+        .update({ day_number: e.day_number, sort_order: e.sort_order })
+        .eq('id', e.id),
+    ),
+  ).then((results) => {
+    for (const { error } of results) throwIfError(error);
+  });
 }
 
 export async function createModule(
