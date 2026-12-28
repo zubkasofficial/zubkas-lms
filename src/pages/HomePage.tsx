@@ -192,7 +192,7 @@ export default function HomePage({ onSignIn }: { onSignIn: () => void }) {
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200">
               <BadgeCheck className="h-3.5 w-3.5" />
-              ZUBKAS Technology Learning Platform
+              ZUBKAS LEARNING PLATFORM
             </span>
             <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
               Master real-world skills{' '}
@@ -415,7 +415,7 @@ export default function HomePage({ onSignIn }: { onSignIn: () => void }) {
             </div>
           </div>
           <p className="text-center text-xs text-gray-500 sm:text-right">
-            © 2026 ZUBKAS LMS. All rights reserved. Powered by ZUBKAS TECHNOLOGY PRIVATE LIMITED
+            © 2026 | ZUBKAS LMS | All rights reserved | Powered by ZUBKAS
           </p>
         </div>
       </footer>
