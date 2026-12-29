@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react';
-import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound, Hash, KeyRound, CircleCheck as CheckCircle2, ArrowLeft, RefreshCw } from 'lucide-react';
+import { GraduationCap, Mail, Lock, CircleAlert as AlertCircle, Eye, EyeOff, ArrowRight, Layers, TrendingUp, MonitorPlay, UsersRound, ShieldCheck, KeyRound, CircleCheck as CheckCircle2, ArrowLeft, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase, createSecondaryClient, type SecondaryClient } from '@/lib/supabase';
 import OtpInput from '@/components/OtpInput';
@@ -31,13 +31,13 @@ const features = [
   },
 ];
 
-type LoginTab = 'password' | 'pin';
+type LoginTab = 'password' | 'otp';
 type ForgotStep = 'email' | 'otp' | 'reset';
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
 export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
-  const { signIn, signInWithPin } = useAuth();
+  const { signIn } = useAuth();
   const [tab, setTab] = useState<LoginTab>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,9 +51,14 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [pin, setPin] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
-  const [pinSubmitting, setPinSubmitting] = useState(false);
+  // Email OTP sign-in state
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpSuccess, setOtpSuccess] = useState<string | null>(null);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
 
   // Forgot password flow state
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -88,6 +93,15 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
     );
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = window.setInterval(
+      () => setOtpCooldown((s) => (s <= 1 ? 0 : s - 1)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
 
   function openForgot() {
     recoveryClientRef.current = null;
@@ -210,18 +224,76 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
     setSubmitting(false);
   }
 
-  function handlePinSubmit(e: FormEvent) {
-    e.preventDefault();
-    setPinError(null);
-    if (!/^\d{6}$/.test(pin)) {
-      setPinError('Enter your 6-digit PIN.');
+  function friendlyOtpError(message: string): string {
+    if (/not found|not registered|sign.?up|disabled|allowed/i.test(message)) {
+      return "We couldn't find an account with that email. Check the address or sign in with your password.";
+    }
+    if (/invalid|expired/i.test(message)) {
+      return 'That code is invalid or has expired. Request a new one and try again.';
+    }
+    return message;
+  }
+
+  async function handleOtpSend() {
+    setOtpError(null);
+    setOtpSuccess(null);
+    const target = otpEmail.trim();
+    if (!/^\S+@\S+\.\S+$/.test(target)) {
+      setOtpError('Enter a valid email address.');
       return;
     }
-    setPinSubmitting(true);
-    signInWithPin(pin).then(({ error: signInError }) => {
-      if (signInError) setPinError(signInError);
-      setPinSubmitting(false);
-    });
+    if (!supabase) {
+      setOtpError('Sign-in service is not configured.');
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: target,
+        options: { shouldCreateUser: false },
+      });
+      if (error) throw new Error(friendlyOtpError(error.message));
+      setOtpSent(true);
+      setOtpCode('');
+      setOtpCooldown(RESEND_COOLDOWN_SECONDS);
+      setOtpSuccess('A 6-digit login code has been sent to your email.');
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Could not send the code.');
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function handleOtpResend() {
+    if (otpCooldown > 0) return;
+    await handleOtpSend();
+  }
+
+  async function handleOtpVerify() {
+    setOtpError(null);
+    setOtpSuccess(null);
+    if (!/^\d{6}$/.test(otpCode)) {
+      setOtpError('Enter the full 6-digit code.');
+      return;
+    }
+    if (!supabase) {
+      setOtpError('Sign-in service is not configured.');
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: otpEmail.trim(),
+        token: otpCode,
+        type: 'email',
+      });
+      if (error) throw new Error(friendlyOtpError(error.message));
+      // The auth listener picks up the new session and renders the dashboard.
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Could not verify the code.');
+    } finally {
+      setOtpBusy(false);
+    }
   }
 
   const tabButtonClass = (active: boolean) =>
@@ -542,13 +614,14 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setTab('pin');
-                        setPinError(null);
+                        setTab('otp');
+                        setOtpError(null);
+                        setOtpSuccess(null);
                       }}
-                      className={tabButtonClass(tab === 'pin')}
+                      className={tabButtonClass(tab === 'otp')}
                     >
-                      <Hash className="h-4 w-4" />
-                      6-Digit PIN
+                      <ShieldCheck className="h-4 w-4" />
+                      Email OTP
                     </button>
                   </div>
 
@@ -639,34 +712,90 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                     </form>
                   )}
 
-                  {tab === 'pin' && (
-                    <form onSubmit={handlePinSubmit} className="mt-7 space-y-5">
-                      <div>
-                        <label htmlFor="login-pin" className="block text-sm font-medium text-gray-700">
-                          6-Digit PIN
-                        </label>
-                        <div className="mt-1.5">
-                          <OtpInput value={pin} onChange={setPin} disabled={pinSubmitting} autoFocus />
+                  {tab === 'otp' && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void (otpSent ? handleOtpVerify() : handleOtpSend());
+                      }}
+                      className="mt-7 space-y-5"
+                    >
+                      {!otpSent ? (
+                        <div>
+                          <label htmlFor="otp-login-email" className="block text-sm font-medium text-gray-700">
+                            Email
+                          </label>
+                          <div className="relative mt-1.5">
+                            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                            <input
+                              id="otp-login-email"
+                              type="email"
+                              required
+                              autoComplete="email"
+                              value={otpEmail}
+                              onChange={(e) => setOtpEmail(e.target.value)}
+                              placeholder="Enter your email"
+                              className="block w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+                            />
+                          </div>
+                          <p className="mt-1.5 text-xs text-gray-400">
+                            We&apos;ll email a one-time code. Only registered accounts can sign in.
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-xs text-gray-400">
-                          Each account has its own unique PIN. Set or change yours from Settings → Account &amp; Security.
-                        </p>
-                      </div>
+                      ) : (
+                        <div>
+                          <label htmlFor="otp-login-code" className="block text-sm font-medium text-gray-700">
+                            6-Digit Code
+                          </label>
+                          <div className="mt-1.5">
+                            <OtpInput value={otpCode} onChange={setOtpCode} disabled={otpBusy} autoFocus />
+                          </div>
+                          <p className="mt-1.5 text-xs text-gray-400">
+                            Sent to {otpEmail.trim()}. It may take a minute to arrive.
+                          </p>
+                        </div>
+                      )}
 
-                      {pinError && (
+                      {otpError && (
                         <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
                           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-                          <span>{pinError}</span>
+                          <span>{otpError}</span>
+                        </div>
+                      )}
+                      {otpSuccess && (
+                        <div className="flex items-start gap-2 rounded-lg bg-green-50 px-3 py-2.5 text-sm text-green-800">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+                          <span>{otpSuccess}</span>
+                        </div>
+                      )}
+
+                      {otpSent && (
+                        <div className="text-sm">
+                          <button
+                            type="button"
+                            onClick={() => void handleOtpResend()}
+                            disabled={otpCooldown > 0 || otpBusy}
+                            className="inline-flex items-center gap-1.5 font-semibold text-brand-700 transition hover:text-brand-800 disabled:cursor-not-allowed disabled:text-gray-400"
+                          >
+                            <RefreshCw className={`h-3.5 w-3.5 ${otpBusy ? 'animate-spin' : ''}`} />
+                            {otpCooldown > 0 ? `Resend OTP in ${otpCooldown}s` : 'Resend OTP'}
+                          </button>
                         </div>
                       )}
 
                       <button
                         type="submit"
-                        disabled={pinSubmitting}
+                        disabled={otpBusy}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {pinSubmitting ? 'Signing in…' : 'Sign In'}
-                        {!pinSubmitting && <ArrowRight className="h-4 w-4" />}
+                        {otpBusy
+                          ? otpSent
+                            ? 'Verifying…'
+                            : 'Sending…'
+                          : otpSent
+                            ? 'Verify & Sign In'
+                            : 'Send OTP'}
+                        {!otpBusy && <ArrowRight className="h-4 w-4" />}
                       </button>
                     </form>
                   )}

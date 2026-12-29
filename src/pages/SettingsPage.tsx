@@ -290,7 +290,7 @@ export default function SettingsPage() {
           </form>
         </section>
 
-        {/* Account & Security (email, password, PIN) */}
+        {/* Account & Security (email, password) */}
         <AccountSecurity />
 
         {/* LMS Info */}

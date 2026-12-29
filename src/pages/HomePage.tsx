@@ -47,7 +47,7 @@ const FEATURES = [
   {
     icon: KeyRound,
     title: 'Quick & Secure Login',
-    text: 'Sign in effortlessly with Email & Password, 6-Digit PIN, or Email OTP reset.',
+    text: 'Sign in with Email & Password or a one-time code sent to your inbox.',
   },
 ];
 
@@ -62,7 +62,7 @@ const STEPS = [
   {
     step: 'STEP 01',
     title: 'Sign In',
-    text: 'Log in using your registered email, password, or assigned 6-digit PIN.',
+    text: 'Log in using your registered email and password, or a one-time code.',
   },
   {
     step: 'STEP 02',
@@ -208,7 +208,7 @@ export default function HomePage({ onSignIn }: { onSignIn: () => void }) {
               </button>
             </div>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium text-gray-700">
-              {['Phase-Wise Curriculum', 'Smart Holiday Tracking', 'Secure 6-Digit PIN Login'].map(
+              {['Phase-Wise Curriculum', 'Smart Holiday Tracking', 'Secure Email OTP Login'].map(
                 (item) => (
                   <span key={item} className="inline-flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-brand-600" />

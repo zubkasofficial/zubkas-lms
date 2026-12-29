@@ -1,4 +1,4 @@
-import { supabase, supabaseUrl, supabaseAnonKey, createSecondaryClient } from '@/lib/supabase';
+import { supabase, createSecondaryClient } from '@/lib/supabase';
 
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong.';
@@ -26,65 +26,4 @@ export async function verifyCurrentPassword(
   return !error;
 }
 
-export async function hasLoginPin(): Promise<boolean> {
-  if (!supabase) throw new Error('Supabase is not configured.');
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not signed in.');
-  const { data, error } = await supabase
-    .from('user_pins')
-    .select('user_id')
-    .eq('user_id', user.id)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return Boolean(data);
-}
 
-export async function setLoginPin(pin: string): Promise<void> {
-  if (!supabase) throw new Error('Supabase is not configured.');
-  const { error } = await supabase.rpc('set_login_pin', { p_pin: pin });
-  if (error) throw new Error(error.message);
-}
-
-async function requestPinTokenHash(pin: string): Promise<string> {
-  if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured.');
-  let response: Response;
-  try {
-    response = await fetch(`${supabaseUrl}/functions/v1/verify-pin`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ pin }),
-    });
-  } catch {
-    throw new Error('Could not reach the sign-in service. Check your internet connection and try again.');
-  }
-  let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
-  }
-  const payload = (body ?? {}) as { token_hash?: string; error?: string };
-  if (!response.ok || !payload.token_hash) {
-    throw new Error(payload.error || `Sign-in failed (${response.status}).`);
-  }
-  return payload.token_hash;
-}
-
-export async function signInWithPinSession(pin: string): Promise<{ error: string | null }> {
-  if (!supabase) return { error: 'Supabase is not configured.' };
-  try {
-    const tokenHash = await requestPinTokenHash(pin);
-    const { error } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: 'magiclink',
-    });
-    return { error: error ? error.message : null };
-  } catch (err) {
-    return { error: errorMessage(err) };
-  }
-}

@@ -4,7 +4,6 @@ import {
   CircleCheck as CheckCircle2,
   Eye,
   EyeOff,
-  Hash,
   KeyRound,
   Loader as Loader2,
   Mail,
@@ -16,8 +15,6 @@ import {
   updateLoginEmail,
   updateLoginPassword,
   verifyCurrentPassword,
-  hasLoginPin,
-  setLoginPin,
   errorMessage,
 } from '@/lib/account';
 import { createSecondaryClient } from '@/lib/supabase';
@@ -83,22 +80,8 @@ export default function AccountSecurity() {
     message: string;
   } | null>(null);
 
-  const [pinExists, setPinExists] = useState<boolean | null>(null);
-  const [newPin, setNewPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
-  const [showNewPin, setShowNewPin] = useState(false);
-  const [showConfirmPin, setShowConfirmPin] = useState(false);
-  const [savingPin, setSavingPin] = useState(false);
-
   useEffect(() => {
     setNewEmail(user?.email ?? '');
-    (async () => {
-      try {
-        setPinExists(await hasLoginPin());
-      } catch {
-        setPinExists(false);
-      }
-    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -160,44 +143,7 @@ export default function AccountSecurity() {
     }
   }
 
-  async function handlePinSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(newPin)) {
-      toast.error('PIN must be exactly 6 digits.');
-      return;
-    }
-    if (newPin !== confirmPin) {
-      toast.error('PINs do not match.');
-      return;
-    }
-    setSavingPin(true);
-    try {
-      await setLoginPin(newPin);
-      setNewPin('');
-      setConfirmPin('');
-      setPinExists(true);
-      toast.success('Login PIN saved. You can now sign in with Email + PIN.');
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setSavingPin(false);
-    }
-  }
 
-  const pinInput = (value: string, onChange: (v: string) => void, id: string) => (
-    <input
-      id={id}
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      maxLength={6}
-      required
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-      placeholder="6 digits"
-      className={`${inputClass} tracking-[0.3em]`}
-    />
-  );
 
   return (
     <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200 lg:col-span-2">
@@ -208,12 +154,12 @@ export default function AccountSecurity() {
         <div>
           <h2 className="text-base font-bold text-gray-900">Account &amp; Security</h2>
           <p className="text-xs text-gray-500">
-            Update your sign-in email, password, and 6-digit login PIN.
+            Update your sign-in email and password.
           </p>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid gap-6 lg:grid-cols-2">
         {/* Update Email */}
         <form onSubmit={handleEmailSubmit} className="space-y-4">
           <div className="flex items-center gap-2">
@@ -333,56 +279,6 @@ export default function AccountSecurity() {
           </div>
         </form>
 
-        {/* 6-Digit PIN */}
-        <form onSubmit={handlePinSubmit} className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Hash className="h-4 w-4 text-gray-500" />
-            <h3 className="text-sm font-semibold text-gray-900">6-Digit Login PIN</h3>
-          </div>
-          <p className="text-xs text-gray-400">
-            {pinExists === null
-              ? 'Checking PIN status…'
-              : pinExists
-                ? 'A PIN is set. Enter a new one to change it.'
-                : 'No PIN set yet. Create one to enable PIN sign-in.'}
-          </p>
-          <div>
-            <label htmlFor="account-new-pin" className={labelClass}>
-              New PIN
-            </label>
-            <div className="relative">
-              {pinInput(newPin, setNewPin, 'account-new-pin')}
-              <EyeToggle
-                show={showNewPin}
-                onToggle={() => setShowNewPin((v) => !v)}
-                ariaLabel={showNewPin ? 'Hide new PIN' : 'Show new PIN'}
-              />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="account-confirm-pin" className={labelClass}>
-              Confirm PIN
-            </label>
-            <div className="relative">
-              {pinInput(confirmPin, setConfirmPin, 'account-confirm-pin')}
-              <EyeToggle
-                show={showConfirmPin}
-                onToggle={() => setShowConfirmPin((v) => !v)}
-                ariaLabel={showConfirmPin ? 'Hide confirm PIN' : 'Show confirm PIN'}
-              />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={savingPin}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {savingPin ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hash className="h-4 w-4" />}
-              {savingPin ? 'Saving…' : pinExists ? 'Change PIN' : 'Set PIN'}
-            </button>
-          </div>
-        </form>
       </div>
     </section>
   );
