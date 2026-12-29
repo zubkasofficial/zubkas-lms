@@ -1,61 +1,35 @@
-import { useEffect, useState } from 'react';
 import { MonitorDown } from 'lucide-react';
-import { useToast } from '@/context/ToastContext';
+import { usePWAInstall } from '@/context/PWAInstallContext';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+export default function InstallAppButton({
+  variant = 'sidebar',
+}: {
+  variant?: 'sidebar' | 'login';
+}) {
+  const { isInstalled, accepted, promptInstall } = usePWAInstall();
 
-function isStandalone(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (window.navigator as { standalone?: boolean }).standalone === true
-  );
-}
-
-export default function InstallAppButton({ variant = 'sidebar' }: { variant?: 'sidebar' | 'login' }) {
-  const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const { info } = useToast();
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setPromptEvent(e as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => {
-      setInstalled(true);
-      setPromptEvent(null);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handler);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  if (installed || isStandalone()) return null;
-
-  function handleInstall() {
-    if (!promptEvent) {
-      info('Tap your browser menu (⋮), then choose "Install app" or "Add to Home Screen".');
-      return;
+  if (isInstalled || accepted) {
+    if (variant !== 'login') {
+      return (
+        <span className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-green-700">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-100 text-xs">
+            ✓
+          </span>
+          <span>App Installed</span>
+        </span>
+      );
     }
-    promptEvent
-      .prompt()
-      .then(() => promptEvent.userChoice)
-      .then(({ outcome }) => {
-        if (outcome === 'accepted') setInstalled(true);
-        setPromptEvent(null);
-      });
+    return (
+      <span className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-green-50 px-4 py-2.5 text-sm font-semibold text-green-700 ring-1 ring-green-200">
+        App Installed
+      </span>
+    );
   }
 
   if (variant === 'login') {
     return (
       <button
-        onClick={handleInstall}
+        onClick={promptInstall}
         className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50 hover:text-brand-800"
       >
         <MonitorDown className="h-4 w-4" />
@@ -66,7 +40,7 @@ export default function InstallAppButton({ variant = 'sidebar' }: { variant?: 's
 
   return (
     <button
-      onClick={handleInstall}
+      onClick={promptInstall}
       className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
     >
       <MonitorDown className="h-5 w-5 shrink-0" />

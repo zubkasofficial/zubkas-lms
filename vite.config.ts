@@ -9,9 +9,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.png', 'apple-touch-icon.png'],
+      includeAssets: ['zubkas_icon_hd_new.png', 'zubkas_icon_hd_white.png'],
+      injectRegister: 'auto',
       manifest: {
-        name: 'ZUBKAS LMS - Learning Management System',
+        name: 'ZUBKAS LMS',
         short_name: 'ZUBKAS LMS',
         description:
           'Manage courses, monitor student progress, and deliver structured learning from a single unified platform.',
@@ -20,10 +21,20 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         icons: [
-          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           {
-            src: '/pwa-512x512.png',
+            src: '/zubkas_icon_hd_new.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/zubkas_icon_hd_new.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/zubkas_icon_hd_new.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
+import { PWAInstallProvider } from '@/context/PWAInstallContext';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import Login from '@/pages/Login';
 import ConfigError from '@/pages/ConfigError';
@@ -104,10 +105,12 @@ export default function App() {
   if (!isSupabaseConfigured) return <ConfigError />;
 
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <InnerApp />
-      </ToastProvider>
-    </AuthProvider>
+    <PWAInstallProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <InnerApp />
+        </ToastProvider>
+      </AuthProvider>
+    </PWAInstallProvider>
   );
 }

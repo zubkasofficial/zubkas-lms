@@ -1,17 +1,7 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  BadgeCheck,
-  CalendarDays,
-  CheckCircle2,
-  KeyRound,
-  Layers,
-  Lock,
-  Menu,
-  MonitorPlay,
-  TrendingUp,
-  X,
-} from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarDays, CircleCheck as CheckCircle2, KeyRound, Layers, Lock, Menu, MonitorDown, MonitorPlay, TrendingUp, X } from 'lucide-react';
+
+import { usePWAInstall } from '@/context/PWAInstallContext';
 
 const LOGO = '/zubkas_icon_hd_new.png';
 
@@ -92,6 +82,7 @@ function scrollToSection(id: string) {
 
 export default function HomePage({ onSignIn }: { onSignIn: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { isInstalled, promptInstall } = usePWAInstall();
 
   useEffect(() => {
     document.documentElement.classList.add('scroll-smooth');
@@ -418,6 +409,16 @@ export default function HomePage({ onSignIn }: { onSignIn: () => void }) {
             © 2026 | ZUBKAS LMS | All rights reserved | Powered by ZUBKAS
           </p>
         </div>
+        {!isInstalled && (
+          <button
+            type="button"
+            onClick={promptInstall}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400 transition hover:text-brand-600"
+          >
+            <MonitorDown className="h-3.5 w-3.5" />
+            Install App
+          </button>
+        )}
       </footer>
     </div>
   );
