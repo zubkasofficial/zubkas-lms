@@ -6,6 +6,9 @@ export interface TopicInput {
   module_id: string | null;
   title: string;
   video_url: string | null;
+  bunny_url: string | null;
+  vimeo_url: string | null;
+  youtube_url: string | null;
   resource_url: string | null;
   notes: string | null;
 }

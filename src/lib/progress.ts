@@ -159,6 +159,9 @@ export interface TopicProgress {
   title: string;
   module_id: string | null;
   video_url: string | null;
+  bunny_url: string | null;
+  vimeo_url: string | null;
+  youtube_url: string | null;
   resource_url: string | null;
   notes: string | null;
   status: 'pending' | 'completed' | null;
@@ -172,7 +175,9 @@ export async function fetchCourseTopicProgress(
 
   const { data: topicsData, error: topicsError } = await supabase
     .from('topics')
-    .select('id, day_number, title, module_id, video_url, resource_url, notes')
+    .select(
+      'id, day_number, title, module_id, video_url, bunny_url, vimeo_url, youtube_url, resource_url, notes',
+    )
     .eq('course_id', courseId)
     .order('day_number', { ascending: true })
     .order('sort_order', { ascending: true });
@@ -200,6 +205,9 @@ export async function fetchCourseTopicProgress(
     title: string;
     module_id: string | null;
     video_url: string | null;
+    bunny_url: string | null;
+    vimeo_url: string | null;
+    youtube_url: string | null;
     resource_url: string | null;
     notes: string | null;
   }[]).map((t) => ({
@@ -208,6 +216,9 @@ export async function fetchCourseTopicProgress(
     title: t.title,
     module_id: t.module_id,
     video_url: t.video_url,
+    bunny_url: t.bunny_url,
+    vimeo_url: t.vimeo_url,
+    youtube_url: t.youtube_url,
     resource_url: t.resource_url,
     notes: t.notes,
     status: statusByTopic.get(t.id) ?? null,

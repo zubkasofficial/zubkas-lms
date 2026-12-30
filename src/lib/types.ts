@@ -32,6 +32,9 @@ export interface Topic {
   sort_order: number;
   title: string;
   video_url: string | null;
+  bunny_url: string | null;
+  vimeo_url: string | null;
+  youtube_url: string | null;
   resource_url: string | null;
   notes: string | null;
   created_at: string;

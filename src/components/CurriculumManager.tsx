@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   CalendarDays,
@@ -539,6 +539,22 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
   );
 }
 
+function SourceBadge({
+  children,
+  colorClass,
+}: {
+  children: ReactNode;
+  colorClass: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ${colorClass}`}
+    >
+      {children}
+    </span>
+  );
+}
+
 function TopicList({
   topics,
   onEdit,
@@ -592,13 +608,33 @@ function TopicList({
               <p className="truncate text-sm font-semibold text-gray-800">
                 {topic.title}
               </p>
-              <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-400">
-                {topic.video_url && <span>Video attached</span>}
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
+                {topic.bunny_url && (
+                  <SourceBadge colorClass="bg-orange-50 text-orange-700 ring-orange-100">
+                    Bunny
+                  </SourceBadge>
+                )}
+                {topic.vimeo_url && (
+                  <SourceBadge colorClass="bg-sky-50 text-sky-700 ring-sky-100">
+                    Vimeo
+                  </SourceBadge>
+                )}
+                {topic.youtube_url && (
+                  <SourceBadge colorClass="bg-red-50 text-red-700 ring-red-100">
+                    YouTube
+                  </SourceBadge>
+                )}
+                {!topic.bunny_url && !topic.vimeo_url && !topic.youtube_url && topic.video_url && (
+                  <SourceBadge colorClass="bg-brand-50 text-brand-700 ring-brand-100">
+                    Video
+                  </SourceBadge>
+                )}
                 {topic.resource_url && <span>Resource attached</span>}
                 {topic.notes && <span>Notes</span>}
-                {!topic.video_url && !topic.resource_url && !topic.notes && (
-                  <span>No materials yet</span>
-                )}
+                {!topic.bunny_url && !topic.vimeo_url && !topic.youtube_url &&
+                  !topic.video_url && !topic.resource_url && !topic.notes && (
+                    <span>No materials yet</span>
+                  )}
               </p>
             </div>
             <button
