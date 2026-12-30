@@ -47,9 +47,10 @@ function vimeoEmbed(url: string): string | null {
 }
 
 function bunnyEmbed(url: string): string | null {
-  if (/iframe\.mediadelivery\.net\/embed\//i.test(url)) return url;
+  // Accept both iframe.mediadelivery.net and player.mediadelivery.net embed URLs.
+  if (/(?:iframe|player)\.mediadelivery\.net\/embed\//i.test(url)) return url;
   // Direct Bunny playback URL (e.g. .../play/<libraryId>/<videoId>) → embed form.
-  const m = url.match(/mediadelivery\.net\/play\/([\w-]+)\/([\w-]+)/i);
+  const m = url.match(/mediadelivery\.net\/(?:play|embed)\/([\w-]+)\/([\w-]+)/i);
   return m ? `https://iframe.mediadelivery.net/embed/${m[1]}/${m[2]}` : null;
 }
 
@@ -82,6 +83,9 @@ export function getTopicVideos(topic: {
     const embed = bunnyEmbed(bunnyRaw);
     if (embed) {
       entries.push({ key: 'bunny', label: 'Bunny Stream', embedUrl: embed, watchUrl: null });
+    } else if (/^https?:\/\//i.test(bunnyRaw)) {
+      // Unknown Bunny URL shape — still let it play rather than hiding the video.
+      entries.push({ key: 'bunny', label: 'Bunny Stream', embedUrl: bunnyRaw, watchUrl: null });
     }
   }
 

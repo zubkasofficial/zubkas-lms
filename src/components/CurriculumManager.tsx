@@ -7,11 +7,14 @@ import {
   Loader2,
   Lock,
   Pencil,
+  Play,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 import Modal from '@/components/Modal';
+import VideoPlayer from '@/components/VideoPlayer';
+import { getTopicVideos } from '@/lib/videoEmbed';
 import TopicFormModal, { type TopicFormValues } from '@/components/TopicFormModal';
 import TopicAccessModal from '@/components/TopicAccessModal';
 import {
@@ -105,6 +108,7 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const [accessTopic, setAccessTopic] = useState<Topic | null>(null);
+  const [previewTopic, setPreviewTopic] = useState<Topic | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -434,6 +438,7 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
                   onEdit={openTopicEdit}
                   onDelete={handleTopicDelete}
                   onAccess={setAccessTopic}
+                  onPreview={setPreviewTopic}
                 />
               </section>
             );
@@ -454,6 +459,7 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
                 onEdit={openTopicEdit}
                 onDelete={handleTopicDelete}
                 onAccess={setAccessTopic}
+                onPreview={setPreviewTopic}
               />
             </section>
           )}
@@ -523,6 +529,16 @@ export default function CurriculumManager({ course, onBack }: CurriculumManagerP
         onClose={() => setAccessTopic(null)}
       />
 
+      <Modal
+        open={previewTopic !== null}
+        onClose={() => setPreviewTopic(null)}
+        title={previewTopic ? `Preview: ${previewTopic.title}` : 'Video Preview'}
+      >
+        {previewTopic && (
+          <VideoPreviewBody topic={previewTopic} />
+        )}
+      </Modal>
+
       <TopicFormModal
         open={topicModalOpen}
         editing={editingTopic}
@@ -560,11 +576,13 @@ function TopicList({
   onEdit,
   onDelete,
   onAccess,
+  onPreview,
 }: {
   topics: Topic[];
   onEdit: (t: Topic) => void;
   onDelete: (t: Topic) => void;
   onAccess: (t: Topic) => void;
+  onPreview: (t: Topic) => void;
 }) {
   if (topics.length === 0) {
     return (
@@ -638,6 +656,29 @@ function TopicList({
               </p>
             </div>
             <button
+              onClick={() => {
+                if (getTopicVideos(topic).length > 0) onPreview(topic);
+              }}
+              disabled={getTopicVideos(topic).length === 0}
+              className={`rounded-lg p-1.5 transition ${
+                getTopicVideos(topic).length > 0
+                  ? 'text-brand-600 hover:bg-brand-50'
+                  : 'cursor-not-allowed text-gray-300'
+              }`}
+              aria-label={
+                getTopicVideos(topic).length > 0
+                  ? `Preview video for ${topic.title}`
+                  : `No video for ${topic.title}`
+              }
+              title={
+                getTopicVideos(topic).length > 0
+                  ? 'Preview video'
+                  : 'No video attached'
+              }
+            >
+              <Play className="h-4 w-4" />
+            </button>
+            <button
               onClick={() => onEdit(topic)}
               className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
               aria-label={`Edit topic ${topic.title}`}
@@ -664,4 +705,14 @@ function TopicList({
       )}
     </ul>
   );
+}
+
+function VideoPreviewBody({ topic }: { topic: Topic }) {
+  const videos = getTopicVideos(topic);
+  if (videos.length === 0) {
+    return (
+      <p className="text-sm text-gray-500">No video is attached to this topic.</p>
+    );
+  }
+  return <VideoPlayer videos={videos} />;
 }

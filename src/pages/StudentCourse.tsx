@@ -16,6 +16,7 @@ import {
 } from '@/lib/progress';
 import { buildSchedule, type ScheduleSlot } from '@/lib/schedule';
 import { getTopicVideos, type VideoEntry } from '@/lib/videoEmbed';
+import VideoPlayer from '@/components/VideoPlayer';
 import { formatDate } from '@/lib/delay';
 import CompletionDonut from '@/components/charts/CompletionDonut';
 
@@ -452,9 +453,6 @@ function TopicRow({
               )}
               {enabled && hasMaterials && (
                 <span className="hidden shrink-0 items-center gap-2 text-gray-400 sm:flex">
-                  {videos.length > 0 && (
-                    <PlayCircle className="h-4 w-4 text-brand-600" aria-label="Video available" />
-                  )}
                   {t.resource_url && (
                     <FileText className="h-4 w-4 text-brand-600" aria-label="Reference available" />
                   )}
@@ -462,6 +460,19 @@ function TopicRow({
               )}
               {enabled ? (
                 <>
+                  {videos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!expanded) onExpand(t.topic_id);
+                      }}
+                      className="shrink-0 rounded-lg border border-brand-200 bg-white p-2 text-brand-600 transition hover:bg-brand-50"
+                      aria-label={expanded ? 'Video player open' : 'Play video'}
+                      title="Play video"
+                    >
+                      <PlayCircle className="h-5 w-5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onExpand(t.topic_id)}
@@ -497,7 +508,7 @@ function TopicRow({
             {enabled && expanded && (
               <div className="ml-12 mt-3 space-y-3 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-200">
                 <div className="flex flex-wrap gap-2">
-                  {videos.length > 0 && <TopicVideoPlayer key={t.topic_id} videos={videos} />}
+                  {videos.length > 0 && <VideoPlayer key={t.topic_id} videos={videos} />}
                   {videos.length === 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-medium text-gray-400 ring-1 ring-gray-200">
                       <PlayCircle className="h-3.5 w-3.5" />
@@ -531,55 +542,4 @@ function TopicRow({
             )}
           </li>
         );
-}
-
-function TopicVideoPlayer({ videos }: { videos: VideoEntry[] }) {
-  const [activeKey, setActiveKey] = useState<VideoEntry['key']>(videos[0].key);
-  const active = videos.find((v) => v.key === activeKey) ?? videos[0];
-
-  return (
-    <div className="w-full">
-      <div className="relative w-full overflow-hidden rounded-xl bg-black shadow-md" style={{ aspectRatio: '16 / 9' }}>
-        <iframe
-          src={active.embedUrl}
-          title={active.label}
-          className="absolute inset-0 h-full w-full"
-          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen;"
-          allowFullScreen
-          loading="lazy"
-        />
-      </div>
-      {videos.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Video source">
-          {videos.map((v) => (
-            <button
-              key={v.key}
-              type="button"
-              role="tab"
-              aria-selected={v.key === active.key}
-              onClick={() => setActiveKey(v.key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                v.key === active.key
-                  ? 'bg-brand-600 text-white shadow-sm hover:bg-brand-700'
-                  : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-      )}
-      {active.watchUrl && (
-        <a
-          href={active.watchUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-gray-500 transition hover:text-brand-700"
-        >
-          Open in new tab
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      )}
-    </div>
-  );
 }
