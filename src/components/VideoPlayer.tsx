@@ -14,14 +14,13 @@ export default function VideoPlayer({ videos }: { videos: VideoEntry[] }) {
   return (
     <div className="w-full">
       <div
-        className="relative w-full overflow-hidden rounded-xl bg-black shadow-md"
-        style={{ aspectRatio: '16 / 9' }}
+        className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-md"
       >
         <iframe
           src={active.embedUrl}
           title={active.label}
-          className="absolute inset-0 h-full w-full border-0"
-          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen;"
+          className="h-full w-full border-0"
+          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
           allowFullScreen
           loading="lazy"
         />
